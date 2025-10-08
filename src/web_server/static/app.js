@@ -210,44 +210,9 @@ class Dashboard {
      * View project logs
      */
     async viewLogs(projectId) {
-        try {
-            const response = await fetch(`/api/projects/${projectId}/logs`);
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-
-            // Create a simple modal to display logs
-            const modal = document.createElement('div');
-            modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50';
-            modal.innerHTML = `
-                <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] flex flex-col">
-                    <div class="flex items-center justify-between p-4 border-b">
-                        <h3 class="text-lg font-semibold">Project Logs</h3>
-                        <button class="text-gray-400 hover:text-gray-600 close-modal">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                            </svg>
-                        </button>
-                    </div>
-                    <div class="flex-1 overflow-auto p-4">
-                        <pre class="text-sm font-mono bg-gray-50 p-4 rounded">${this.escapeHtml(data.logs)}</pre>
-                    </div>
-                </div>
-            `;
-
-            document.body.appendChild(modal);
-
-            // Close modal on button click or background click
-            modal.querySelector('.close-modal').addEventListener('click', () => modal.remove());
-            modal.addEventListener('click', (e) => {
-                if (e.target === modal) modal.remove();
-            });
-
-        } catch (error) {
-            console.error('Error viewing logs:', error);
-            this.showError(`Failed to load logs: ${error.message}`);
+        const project = this.projects.find(p => p.id === projectId);
+        if (logViewer) {
+            logViewer.open(projectId, project?.name || 'Unknown Project');
         }
     }
 
@@ -649,13 +614,483 @@ class ProjectStartDialog {
 }
 
 
+/**
+ * Log Viewer Modal
+ * Displays project logs with real-time streaming, syntax highlighting, and timing metrics
+ */
+class LogViewer {
+    constructor() {
+        this.modal = null;
+        this.projectId = null;
+        this.projectName = null;
+        this.pollInterval = null;
+        this.autoScroll = true;
+        this.rawLogs = '';
+    }
+
+    /**
+     * Initialize log viewer elements
+     */
+    init() {
+        this.modal = document.getElementById('log-viewer-modal');
+        if (!this.modal) {
+            console.error('Log viewer modal not found');
+            return;
+        }
+
+        this.attachEventListeners();
+    }
+
+    /**
+     * Attach event listeners
+     */
+    attachEventListeners() {
+        // Close button
+        const closeBtn = document.getElementById('log-viewer-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => this.close());
+        }
+
+        // Overlay click
+        const overlay = document.getElementById('log-viewer-overlay');
+        if (overlay) {
+            overlay.addEventListener('click', () => this.close());
+        }
+
+        // Auto-scroll toggle
+        const autoScrollToggle = document.getElementById('log-auto-scroll');
+        if (autoScrollToggle) {
+            autoScrollToggle.addEventListener('change', (e) => {
+                this.autoScroll = e.target.checked;
+            });
+        }
+
+        // Refresh button
+        const refreshBtn = document.getElementById('log-refresh-btn');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', () => this.loadLogs());
+        }
+
+        // Copy button
+        const copyBtn = document.getElementById('log-copy-btn');
+        if (copyBtn) {
+            copyBtn.addEventListener('click', () => this.copyToClipboard());
+        }
+
+        // Timing toggle
+        const timingToggle = document.getElementById('log-timing-toggle');
+        if (timingToggle) {
+            timingToggle.addEventListener('click', () => this.toggleTimingSection());
+        }
+
+        // Escape key to close
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !this.modal.classList.contains('hidden')) {
+                this.close();
+            }
+        });
+    }
+
+    /**
+     * Open the log viewer
+     */
+    async open(projectId, projectName) {
+        this.projectId = projectId;
+        this.projectName = projectName;
+
+        if (!this.modal) return;
+
+        // Set project name
+        const nameEl = document.getElementById('log-viewer-project-name');
+        if (nameEl) {
+            nameEl.textContent = projectName;
+        }
+
+        // Show modal
+        this.modal.classList.remove('hidden');
+
+        // Load logs
+        await this.loadLogs();
+
+        // Start polling for updates (every 2 seconds)
+        this.startPolling();
+    }
+
+    /**
+     * Close the log viewer
+     */
+    close() {
+        if (!this.modal) return;
+
+        this.modal.classList.add('hidden');
+        this.stopPolling();
+        this.projectId = null;
+        this.projectName = null;
+        this.rawLogs = '';
+    }
+
+    /**
+     * Start polling for log updates
+     */
+    startPolling() {
+        this.stopPolling();
+        this.pollInterval = setInterval(() => {
+            this.loadLogs();
+        }, 2000);
+    }
+
+    /**
+     * Stop polling
+     */
+    stopPolling() {
+        if (this.pollInterval) {
+            clearInterval(this.pollInterval);
+            this.pollInterval = null;
+        }
+    }
+
+    /**
+     * Load logs from API
+     */
+    async loadLogs() {
+        if (!this.projectId) return;
+
+        try {
+            this.setLoading(true);
+
+            const response = await fetch(`/api/projects/${this.projectId}/logs`);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            this.rawLogs = data.logs || '';
+
+            // Render logs with syntax highlighting
+            this.renderLogs(this.rawLogs);
+
+            // Update line count
+            this.updateLineCount();
+
+            // Auto-scroll to bottom if enabled
+            if (this.autoScroll) {
+                this.scrollToBottom();
+            }
+
+            this.setStatus('Updated');
+
+        } catch (error) {
+            console.error('Error loading logs:', error);
+            this.setStatus(`Error: ${error.message}`, true);
+        } finally {
+            this.setLoading(false);
+        }
+    }
+
+    /**
+     * Render logs with syntax highlighting
+     */
+    renderLogs(logs) {
+        const contentEl = document.getElementById('log-content');
+        if (!contentEl) return;
+
+        // Apply syntax highlighting
+        const highlighted = this.highlightLogs(logs);
+        contentEl.innerHTML = highlighted;
+
+        // Parse and display timing metrics
+        this.parseAndDisplayTimingMetrics(logs);
+    }
+
+    /**
+     * Highlight structured markers in logs
+     */
+    highlightLogs(logs) {
+        if (!logs) return '';
+
+        // Escape HTML first
+        let html = this.escapeHtml(logs);
+
+        // Highlight markers with color classes
+        const markers = [
+            { pattern: /\[PHASE\]/g, class: 'log-marker-phase' },
+            { pattern: /\[AGENT\]/g, class: 'log-marker-agent' },
+            { pattern: /\[TIMING\]/g, class: 'log-marker-timing' },
+            { pattern: /\[ERROR\]/g, class: 'log-marker-error' },
+            { pattern: /\[COMPLETE\]/g, class: 'log-marker-complete' },
+            { pattern: /\[TURNS\]/g, class: 'log-marker-turns' },
+            { pattern: /\[STATUS\]/g, class: 'log-marker-status' },
+        ];
+
+        markers.forEach(marker => {
+            html = html.replace(marker.pattern, `<span class="${marker.class}">$&</span>`);
+        });
+
+        return html;
+    }
+
+    /**
+     * Parse timing metrics from logs
+     */
+    parseAndDisplayTimingMetrics(logs) {
+        if (!logs) return;
+
+        const metrics = {
+            total_elapsed: 0,
+            phases: {},
+            agents: {},
+            turns_used: 0,
+            turns_allocated: 0
+        };
+
+        const lines = logs.split('\n');
+
+        // Extract timing data
+        lines.forEach(line => {
+            // Parse TIMING markers
+            const timingMatch = line.match(/\[TIMING\]\s+agent=(\S+)\s+task="([^"]+)"\s+duration_ms=(\d+)/);
+            if (timingMatch) {
+                const agent = timingMatch[1];
+                const durationMs = parseInt(timingMatch[3]);
+
+                if (!metrics.agents[agent]) {
+                    metrics.agents[agent] = { total_ms: 0, count: 0 };
+                }
+                metrics.agents[agent].total_ms += durationMs;
+                metrics.agents[agent].count += 1;
+            }
+
+            // Parse TURNS markers
+            const turnsMatch = line.match(/\[TURNS\]\s+used=(\d+)\s+allocated=(\d+)/);
+            if (turnsMatch) {
+                metrics.turns_used = parseInt(turnsMatch[1]);
+                metrics.turns_allocated = parseInt(turnsMatch[2]);
+            }
+
+            // Parse PHASE markers
+            const phaseMatch = line.match(/\[PHASE\]\s+(.+)/);
+            if (phaseMatch) {
+                const phase = phaseMatch[1].trim();
+                if (!metrics.phases[phase]) {
+                    metrics.phases[phase] = { count: 0 };
+                }
+                metrics.phases[phase].count += 1;
+            }
+        });
+
+        // Calculate total elapsed
+        metrics.total_elapsed = Object.values(metrics.agents).reduce((sum, agent) => sum + agent.total_ms, 0);
+
+        // Render timing metrics
+        this.renderTimingMetrics(metrics);
+    }
+
+    /**
+     * Render timing metrics display
+     */
+    renderTimingMetrics(metrics) {
+        const container = document.getElementById('log-timing-data');
+        if (!container) return;
+
+        let html = '';
+
+        // Total elapsed time card
+        html += `
+            <div class="timing-card">
+                <div class="timing-card-header">
+                    <div class="timing-card-icon" style="background-color: #DBEAFE; color: #1E40AF;">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div class="timing-card-title">Total Time</div>
+                </div>
+                <div class="timing-card-value">${this.formatDuration(metrics.total_elapsed)}</div>
+            </div>
+        `;
+
+        // Turn usage card
+        const turnPercentage = metrics.turns_allocated > 0
+            ? Math.round((metrics.turns_used / metrics.turns_allocated) * 100)
+            : 0;
+        html += `
+            <div class="timing-card">
+                <div class="timing-card-header">
+                    <div class="timing-card-icon" style="background-color: #FED7AA; color: #C2410C;">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                    </div>
+                    <div class="timing-card-title">Turns Used</div>
+                </div>
+                <div class="timing-card-value">${metrics.turns_used} / ${metrics.turns_allocated}</div>
+                <div class="timing-progress-bar">
+                    <div class="timing-progress-fill" style="width: ${turnPercentage}%"></div>
+                </div>
+            </div>
+        `;
+
+        // Agent breakdown card
+        const agentCount = Object.keys(metrics.agents).length;
+        html += `
+            <div class="timing-card">
+                <div class="timing-card-header">
+                    <div class="timing-card-icon" style="background-color: #D1FAE5; color: #065F46;">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                        </svg>
+                    </div>
+                    <div class="timing-card-title">Active Agents</div>
+                </div>
+                <div class="timing-card-value">${agentCount}</div>
+            </div>
+        `;
+
+        // Agent timing breakdown (if we have agents)
+        if (Object.keys(metrics.agents).length > 0) {
+            html += `<div class="col-span-full mt-2"><div class="timing-card">`;
+            html += `<div class="timing-card-title mb-3">Agent Breakdown</div>`;
+            html += `<div class="space-y-2">`;
+
+            Object.entries(metrics.agents)
+                .sort((a, b) => b[1].total_ms - a[1].total_ms)
+                .forEach(([agent, data]) => {
+                    const percentage = metrics.total_elapsed > 0
+                        ? Math.round((data.total_ms / metrics.total_elapsed) * 100)
+                        : 0;
+                    html += `
+                        <div class="agent-timing-row">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-sm font-medium text-gray-700">${this.escapeHtml(agent)}</span>
+                                <span class="text-sm text-gray-600">${this.formatDuration(data.total_ms)} (${percentage}%)</span>
+                            </div>
+                            <div class="timing-progress-bar">
+                                <div class="timing-progress-fill" style="width: ${percentage}%; background-color: #10B981;"></div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+            html += `</div></div></div>`;
+        }
+
+        container.innerHTML = html;
+    }
+
+    /**
+     * Format duration in milliseconds to human-readable format
+     */
+    formatDuration(ms) {
+        if (ms < 1000) {
+            return `${ms}ms`;
+        } else if (ms < 60000) {
+            const seconds = (ms / 1000).toFixed(1);
+            return `${seconds}s`;
+        } else if (ms < 3600000) {
+            const minutes = Math.floor(ms / 60000);
+            const seconds = Math.floor((ms % 60000) / 1000);
+            return `${minutes}m ${seconds}s`;
+        } else {
+            const hours = Math.floor(ms / 3600000);
+            const minutes = Math.floor((ms % 3600000) / 60000);
+            return `${hours}h ${minutes}m`;
+        }
+    }
+
+    /**
+     * Toggle timing section visibility
+     */
+    toggleTimingSection() {
+        const content = document.getElementById('log-timing-content');
+        const chevron = document.getElementById('log-timing-chevron');
+        const toggle = document.getElementById('log-timing-toggle');
+
+        if (content && chevron && toggle) {
+            const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+
+            toggle.setAttribute('aria-expanded', !isExpanded);
+            content.style.display = isExpanded ? 'none' : 'block';
+            chevron.style.transform = isExpanded ? 'rotate(-90deg)' : 'rotate(0deg)';
+        }
+    }
+
+    /**
+     * Update line count display
+     */
+    updateLineCount() {
+        const countEl = document.getElementById('log-line-count');
+        if (countEl) {
+            const lineCount = this.rawLogs.split('\n').length;
+            countEl.textContent = `${lineCount.toLocaleString()} lines`;
+        }
+    }
+
+    /**
+     * Scroll to bottom of logs
+     */
+    scrollToBottom() {
+        const container = document.getElementById('log-content-container');
+        if (container) {
+            container.scrollTop = container.scrollHeight;
+        }
+    }
+
+    /**
+     * Copy logs to clipboard
+     */
+    async copyToClipboard() {
+        try {
+            await navigator.clipboard.writeText(this.rawLogs);
+            this.setStatus('Copied to clipboard!');
+            setTimeout(() => this.setStatus('Ready'), 2000);
+        } catch (error) {
+            console.error('Error copying to clipboard:', error);
+            this.setStatus('Failed to copy', true);
+        }
+    }
+
+    /**
+     * Set loading state
+     */
+    setLoading(loading) {
+        const indicator = document.getElementById('log-status-indicator');
+        if (indicator) {
+            indicator.classList.toggle('hidden', !loading);
+        }
+    }
+
+    /**
+     * Set status text
+     */
+    setStatus(message, isError = false) {
+        const statusEl = document.getElementById('log-status-text');
+        if (statusEl) {
+            statusEl.textContent = message;
+            statusEl.classList.toggle('text-red-600', isError);
+            statusEl.classList.toggle('text-gray-600', !isError);
+        }
+    }
+
+    /**
+     * Escape HTML to prevent XSS
+     */
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+}
+
+
 // Initialize application when DOM is ready
-let dashboard, dialog;
+let dashboard, dialog, logViewer;
 
 document.addEventListener('DOMContentLoaded', () => {
     dashboard = new Dashboard();
     dialog = new ProjectStartDialog();
+    logViewer = new LogViewer();
 
     dashboard.init();
     dialog.init();
+    logViewer.init();
 });

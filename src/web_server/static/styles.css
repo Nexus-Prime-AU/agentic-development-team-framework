@@ -275,3 +275,185 @@ input:focus-visible {
 .no-transition {
     transition: none !important;
 }
+
+/* Log Viewer Styles */
+.log-content {
+    line-height: 1.5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* Log Marker Syntax Highlighting */
+.log-marker-phase {
+    color: #60A5FA;
+    font-weight: 600;
+}
+
+.log-marker-agent {
+    color: #34D399;
+    font-weight: 600;
+}
+
+.log-marker-timing {
+    color: #A78BFA;
+    font-weight: 600;
+}
+
+.log-marker-error {
+    color: #F87171;
+    font-weight: 700;
+    background-color: rgba(248, 113, 113, 0.1);
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.25rem;
+}
+
+.log-marker-complete {
+    color: #10B981;
+    font-weight: 600;
+}
+
+.log-marker-turns {
+    color: #FB923C;
+    font-weight: 600;
+}
+
+.log-marker-status {
+    color: #818CF8;
+    font-weight: 600;
+}
+
+/* Timing Cards */
+.timing-card {
+    background-color: white;
+    border: 1px solid #E5E7EB;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    transition: box-shadow 0.2s ease;
+}
+
+.timing-card:hover {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.timing-card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.timing-card-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.timing-card-title {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #6B7280;
+}
+
+.timing-card-value {
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: #111827;
+}
+
+.timing-progress-bar {
+    width: 100%;
+    height: 0.5rem;
+    background-color: #E5E7EB;
+    border-radius: 9999px;
+    overflow: hidden;
+    margin-top: 0.5rem;
+}
+
+.timing-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3B82F6, #60A5FA);
+    border-radius: 9999px;
+    transition: width 0.3s ease;
+}
+
+/* Agent Timing Row */
+.agent-timing-row {
+    padding: 0.75rem;
+    background-color: #F9FAFB;
+    border-radius: 0.375rem;
+    transition: background-color 0.15s ease;
+}
+
+.agent-timing-row:hover {
+    background-color: #F3F4F6;
+}
+
+/* Log Content Container Scrollbar */
+#log-content-container {
+    scrollbar-width: thin;
+    scrollbar-color: #4B5563 #1F2937;
+}
+
+#log-content-container::-webkit-scrollbar {
+    width: 8px;
+}
+
+#log-content-container::-webkit-scrollbar-track {
+    background: #1F2937;
+}
+
+#log-content-container::-webkit-scrollbar-thumb {
+    background-color: #4B5563;
+    border-radius: 4px;
+}
+
+#log-content-container::-webkit-scrollbar-thumb:hover {
+    background-color: #6B7280;
+}
+
+/* Collapsible Timing Section Animation */
+#log-timing-content {
+    transition: all 0.3s ease;
+    overflow: hidden;
+}
+
+#log-timing-chevron {
+    transition: transform 0.3s ease;
+}
+
+/* Log Viewer Modal Animation */
+#log-viewer-modal {
+    animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* Copy Button Feedback */
+#log-copy-btn:active {
+    transform: scale(0.95);
+}
+
+/* Status Indicator */
+#log-status-indicator svg {
+    display: inline-block;
+}
+
+/* Responsive Timing Cards */
+@media (max-width: 768px) {
+    .timing-card-value {
+        font-size: 1.5rem;
+    }
+
+    #log-timing-data {
+        grid-template-columns: 1fr;
+    }
+}
