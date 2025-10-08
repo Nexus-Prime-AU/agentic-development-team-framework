@@ -1,0 +1,31 @@
+{
+  "from_phase": "implementation",
+  "to_phase": "code_review",
+  "from_agent": "developer",
+  "to_agent": "code_reviewer",
+  "artifacts": [
+    "/code/auth_module.py",
+    "/code/tests/test_auth.py"
+  ],
+  "context_summary": "Implemented JWT-based authentication with refresh tokens",
+  "success_criteria": [
+    {
+      "criterion_id": "SC-001",
+      "description": "Users can login with username and password",
+      "status": "pending"
+    },
+    {
+      "criterion_id": "SC-002",
+      "description": "JWT tokens expire after 1 hour",
+      "status": "pending"
+    }
+  ],
+  "metadata": {
+    "build_passed": true,
+    "tests_written": true
+  },
+  "transfer_id": "transfer-123-impl-to-review",
+  "timestamp": "2025-10-05T03:24:02.658031",
+  "validated": false,
+  "validation_errors": []
+}

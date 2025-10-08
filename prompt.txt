@@ -1,0 +1,195 @@
+Build an Autonomous SDLC Agent Framework
+Project Context
+
+Project Directory: /Users/shanespeering/Dev/dev team 1
+Existing Agent Definitions: /Users/shanespeering/.claude/agents
+Framework Reference: https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk
+Required Reading:
+
+https://www.anthropic.com/engineering/writing-tools-for-agents
+https://www.anthropic.com/news/context-management
+
+
+
+Objective
+Build a complete, autonomous agentic framework using the Anthropic Agent SDK that executes a full Software Development Lifecycle (SDLC) from a requirements document to verified, working code.
+System Architecture
+1. SDLC Agent Team
+Examine the existing agent definitions in /Users/shanespeering/.claude/agents and map them to these SDLC roles:
+
+Product Specialist - Writes PRDs from requirements
+Lead Developer - Creates and assigns engineering tasks
+Developer - Implements code changes
+Code Reviewer - Reviews code quality and standards
+Tester - Writes test cases
+QA Tester - Executes tests and validates
+Engineering Manager - Orchestrates the entire SDLC process, validates completion
+
+2. Workflow Trigger
+The system triggers when a requirements file is placed in:
+/Users/shanespeering/Dev/dev team 1/requirements/{GITHUB_ISSUE_NUMBER}.txt
+The file contains:
+
+The GitHub issue content
+Any additional instructions
+Success criteria
+
+3. SDLC Process Flow
+The Engineering Manager agent must orchestrate these steps:
+
+Requirements Analysis
+
+Product Specialist reads the requirements file
+Creates a formal PRD document
+Identifies success criteria
+
+
+Planning
+
+Lead Developer breaks down the PRD into engineering tasks
+Assigns tasks with clear acceptance criteria
+Creates task documentation
+
+
+Development
+
+Developer implements each task
+Works on the Git repository specified in requirements
+Commits code with proper messages
+
+
+Code Review
+
+Code Reviewer examines changes
+Provides feedback
+Approves or requests changes
+
+
+Testing
+
+Tester creates test cases based on requirements
+QA Tester executes tests
+Captures screenshots of success criteria
+
+
+Validation & Completion
+
+Engineering Manager verifies screenshots match success criteria
+Reviews all documentation
+Only then reports completion
+
+
+
+4. Context Management Requirements
+Implement intelligent context management using Anthropic's Context Management tools:
+
+Each agent maintains its own context (e.g., engineering tasks stay with Developer agent)
+Engineering Manager doesn't hold all context - delegates appropriately
+Context is persisted and loaded as needed
+Implement context summarization for long-running processes
+
+5. Error Handling & Feedback Loops
+
+If any SDLC step fails, document the failure
+Review the process and determine corrective action
+Log all decisions and actions
+Never report completion if validation fails
+
+6. Documentation Standards
+
+Examine the existing claude.md file in the project root to understand documentation patterns
+Continue those patterns for:
+
+SDLC process documentation
+Decision logs
+Task tracking
+Test results
+
+
+Keep documentation updated throughout the process
+
+7. Git Integration
+
+Manage Git operations appropriately:
+
+Create feature branches for work
+Commit with meaningful messages
+Handle merge conflicts if they arise
+Update relevant Git artifacts (PR descriptions, etc.)
+
+
+
+Deliverables
+Create the following in /Users/shanespeering/Dev/dev team 1/:
+
+Main Framework Files
+
+sdlc_manager.py - The Engineering Manager orchestrator
+agent_loader.py - Loads and initializes agents from /Users/shanespeering/.claude/agents
+context_manager.py - Intelligent context management implementation
+requirements_processor.py - Reads and processes requirement files
+
+
+Agent Integration
+
+Individual agent wrapper modules for each SDLC role
+Agent communication protocols
+State management between agents
+
+
+Configuration
+
+config.yaml - Framework configuration
+agents_mapping.yaml - Maps existing agents to SDLC roles
+
+
+Documentation
+
+README.md - How to use the framework
+ARCHITECTURE.md - System design and flow
+SDLC_PROCESS.md - The specific SDLC process being followed
+Updated claude.md following existing patterns
+
+
+Supporting Scripts
+
+run_sdlc.py - Entry point to trigger the SDLC
+Logging and monitoring utilities
+Screenshot capture/validation tools
+
+
+Directory Structure
+
+   /requirements/     - Where requirement files are placed
+   /logs/            - Process logs
+   /documentation/   - SDLC documentation and decisions
+   /tests/           - Test artifacts
+   /screenshots/     - Success criteria screenshots
+Critical Requirements
+
+Autonomous Operation: The framework must run end-to-end without human intervention once triggered
+Verification Before Completion: Engineering Manager MUST verify screenshots of success criteria before reporting done
+Context Intelligence: Use Anthropic's context management - don't dump everything into one agent's context
+Failure Recovery: Document and handle failures gracefully with feedback loops
+Completeness: Don't report the build complete until the ENTIRE framework is working, tested, and documented
+
+Implementation Notes
+
+Use the Anthropic Agent SDK properly - follow their framework documentation
+Implement proper async handling for multi-agent coordination
+Ensure agents can communicate and hand off work
+Build in observability - log everything for debugging
+Make it production-ready, not a prototype
+
+Success Criteria
+The framework is complete when:
+
+A requirements file can be dropped in /requirements/
+The system autonomously executes the full SDLC
+Code is written, reviewed, and tested
+Screenshots verify success criteria
+Engineering Manager confirms completion
+All documentation is updated
+You can demonstrate this working end-to-end
+
+Build the complete system now. Don't stop until it's fully functional.

@@ -1,0 +1,53 @@
+# Agent-to-SDLC Role Mapping
+# Maps existing agent definitions to SDLC roles
+
+roles:
+  product_specialist:
+    agent_name: "Tanya"  # Product/Business Analyst
+    description: "Creates Product Requirements Documents from requirements"
+
+  lead_developer:
+    agent_name: "Cowboy"  # Lead Engineer
+    description: "Breaks down PRDs into engineering tasks and assigns work"
+
+  developer:
+    agent_name: "Cowboy"  # Lead Engineer can also implement
+    description: "Implements code changes based on assigned tasks"
+
+  code_reviewer:
+    agent_name: "Colin"  # Security Engineer & Code Reviewer
+    description: "Reviews code for quality, security, and standards compliance"
+
+  tester:
+    agent_name: "Terry"  # Test Engineer
+    description: "Creates comprehensive test cases and scenarios"
+
+  qa_tester:
+    agent_name: "Tony"  # QA Engineer
+    description: "Executes tests, captures screenshots, validates success criteria"
+
+  engineering_manager:
+    agent_name: "Claude"  # Engineering Manager
+    description: "Orchestrates SDLC process and validates completion"
+
+# Optional: Additional specialized agents
+# specialized_agents:
+#   api_specialist:
+#     agent_name: "Adam"
+#     description: "API design and integration"
+
+#   ai_specialist:
+#     agent_name: "Alex"
+#     description: "AI/LLM integration tasks"
+
+#   payments_specialist:
+#     agent_name: "Phil"
+#     description: "Payment system integration"
+
+#   ui_designer:
+#     agent_name: "Darlene"
+#     description: "UI/UX design"
+
+#   ui_developer:
+#     agent_name: "Fiona"
+#     description: "Frontend implementation"

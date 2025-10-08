@@ -1,0 +1,100 @@
+# Autonomous SDLC Framework Configuration
+
+# Framework Settings
+framework:
+  working_directory: "/Users/shanespeering/Dev/dev team 1a"
+  max_concurrent_processes: 10
+  process_timeout_hours: 24
+
+# Target Project Settings
+# This defines where the framework will generate code and run operations
+project:
+  # Path to the target Git repository where code will be written
+  # Set this to your actual project directory to work on external projects
+  # If same as working_directory, framework works on itself (default behavior)
+  repository_path: "/Users/shanespeering/Dev/tripflare"
+
+  # Directory within repository where source code lives (relative to repository_path)
+  source_directory: "src"
+
+  # Directory within repository where tests should be written (relative to repository_path)
+  test_directory: "tests"
+
+  # Directory within repository where documentation lives (relative to repository_path)
+  documentation_directory: "claude_docs"
+
+# Git Integration Settings
+git:
+  default_branch: "main"
+  feature_branch_prefix: "feature"
+  commit_message_template: "[{issue_number}] {description}"
+  auto_push: true
+  handle_simple_conflicts: true
+
+# Agent Settings
+agents:
+  definitions_path: "/Users/shanespeering/.claude/agents"
+  context_token_limit: 100000
+  context_summarization_threshold: 0.8  # Trigger at 80% of limit
+
+# Logging Settings
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "json"  # json or text
+  rotation_size_mb: 100
+  retention_days: 180
+  console_output: true
+  log_dir: ./logs/
+
+# Notification Settings
+notifications:
+  enabled: true
+  channels:
+    - file  # Always write status files
+  webhook_url: null  # Optional: "https://your-webhook-url.com"
+  email:
+    enabled: false
+    smtp_server: null
+    from_address: null
+    to_addresses: []
+
+# Rate Limiting (Anthropic API)
+rate_limiting:
+  requests_per_minute: 50
+  requests_per_hour: 3000
+  exponential_backoff_max_retries: 5
+
+# SDLC Phase Configuration
+sdlc_phases:
+  - name: "requirements_processing"
+    timeout_minutes: 10
+  - name: "prd_generation"
+    timeout_minutes: 60
+  - name: "task_planning"
+    timeout_minutes: 30
+  - name: "implementation"
+    timeout_minutes: 240
+  - name: "code_review"
+    timeout_minutes: 60
+  - name: "test_creation"
+    timeout_minutes: 120
+  - name: "test_execution"
+    timeout_minutes: 180
+  - name: "validation"
+    timeout_minutes: 30
+
+# Build Commands (customize per project)
+build:
+  enabled: true
+  commands:
+    - "npm install"
+    - "npm run build"
+  verify_no_errors: true
+
+# Pull Request Settings
+pull_request:
+  enabled: false  # Set to true to auto-create PRs
+  default_reviewers: []
+  auto_assign: true
+  labels:
+    - "automated-sdlc"

@@ -1,0 +1,341 @@
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "developer",
+  "message_type": "task_start",
+  "payload": {
+    "task_id": "TASK-001",
+    "task_description": "Implement user authentication",
+    "priority": "high",
+    "estimated_hours": 8
+  },
+  "message_id": "8f03dea1-8b1c-443f-91d4-ea9043630ebe",
+  "timestamp": "2025-10-05T03:24:02.657585",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "developer",
+  "receiver_agent": "engineering_manager",
+  "message_type": "task_complete",
+  "payload": {
+    "task_id": "TASK-001",
+    "completion_status": "completed"
+  },
+  "message_id": "38c568de-0424-4dd6-9f65-771c4a2c1957",
+  "timestamp": "2025-10-05T03:24:02.657958",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [
+    "/code/auth_module.py",
+    "/code/tests/test_auth.py"
+  ],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "code_reviewer",
+  "message_type": "handoff",
+  "payload": {
+    "from_phase": "implementation",
+    "to_phase": "code_review",
+    "state_reference": "transfer-123-impl-to-review"
+  },
+  "message_id": "f38c9f29-2a7b-4738-9b22-0ba24c7d1762",
+  "timestamp": "2025-10-05T03:24:02.658132",
+  "correlation_id": "issue-123",
+  "priority": 3,
+  "context_reference": null,
+  "artifacts": [
+    "/code/auth_module.py"
+  ],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "engineering_manager",
+  "message_type": "notification",
+  "payload": {
+    "notification_type": "phase_started",
+    "message": "Event: phase_started",
+    "data": {
+      "event_id": "evt_1759598642.658366",
+      "event_type": "phase_started",
+      "source_agent": "engineering_manager",
+      "data": {
+        "phase_name": "code_review",
+        "process_id": "issue-123",
+        "details": "Code review phase initiated"
+      },
+      "timestamp": "2025-10-05T03:24:02.658364",
+      "correlation_id": "issue-123"
+    }
+  },
+  "message_id": "63864c02-1b1f-4a7a-bd03-ad57b463b0b0",
+  "timestamp": "2025-10-05T03:24:02.658378",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "qa_tester",
+  "receiver_agent": "qa_tester",
+  "message_type": "notification",
+  "payload": {
+    "notification_type": "screenshot_captured",
+    "message": "Event: screenshot_captured",
+    "data": {
+      "event_id": "evt_1759598642.658439",
+      "event_type": "screenshot_captured",
+      "source_agent": "qa_tester",
+      "data": {
+        "screenshot_path": "/screenshots/issue-123/login-success.png",
+        "success_criterion_id": "SC-001",
+        "process_id": "issue-123",
+        "test_case": "test_user_login"
+      },
+      "timestamp": "2025-10-05T03:24:02.658438",
+      "correlation_id": "issue-123"
+    }
+  },
+  "message_id": "da16b1af-6583-4048-820d-ad4155074426",
+  "timestamp": "2025-10-05T03:24:02.658449",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "qa_tester",
+  "message_type": "notification",
+  "payload": {
+    "notification_type": "process_completed",
+    "message": "Event: process_completed",
+    "data": {
+      "event_id": "evt_1759598642.658498",
+      "event_type": "process_completed",
+      "source_agent": "engineering_manager",
+      "data": {
+        "process_id": "issue-123",
+        "duration_minutes": 45,
+        "phases_completed": 6
+      },
+      "timestamp": "2025-10-05T03:24:02.658497",
+      "correlation_id": "issue-123"
+    }
+  },
+  "message_id": "1320b2f1-d6e4-42f8-a8ec-e232a3f4c889",
+  "timestamp": "2025-10-05T03:24:02.658505",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "engineering_manager",
+  "message_type": "notification",
+  "payload": {
+    "notification_type": "process_completed",
+    "message": "Event: process_completed",
+    "data": {
+      "event_id": "evt_1759598642.658498",
+      "event_type": "process_completed",
+      "source_agent": "engineering_manager",
+      "data": {
+        "process_id": "issue-123",
+        "duration_minutes": 45,
+        "phases_completed": 6
+      },
+      "timestamp": "2025-10-05T03:24:02.658497",
+      "correlation_id": "issue-123"
+    }
+  },
+  "message_id": "a573fd4f-c438-481d-b3b3-ac981d6a6d44",
+  "timestamp": "2025-10-05T03:24:02.658579",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "developer",
+  "message_type": "notification",
+  "payload": {
+    "notification_type": "process_completed",
+    "message": "Event: process_completed",
+    "data": {
+      "event_id": "evt_1759598642.658498",
+      "event_type": "process_completed",
+      "source_agent": "engineering_manager",
+      "data": {
+        "process_id": "issue-123",
+        "duration_minutes": 45,
+        "phases_completed": 6
+      },
+      "timestamp": "2025-10-05T03:24:02.658497",
+      "correlation_id": "issue-123"
+    }
+  },
+  "message_id": "e1d9a1e0-d123-4037-b95b-1aab14ba61f1",
+  "timestamp": "2025-10-05T03:24:02.658626",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "code_reviewer",
+  "message_type": "notification",
+  "payload": {
+    "notification_type": "process_completed",
+    "message": "Event: process_completed",
+    "data": {
+      "event_id": "evt_1759598642.658498",
+      "event_type": "process_completed",
+      "source_agent": "engineering_manager",
+      "data": {
+        "process_id": "issue-123",
+        "duration_minutes": 45,
+        "phases_completed": 6
+      },
+      "timestamp": "2025-10-05T03:24:02.658497",
+      "correlation_id": "issue-123"
+    }
+  },
+  "message_id": "a05209ac-1750-477a-8b7a-b6c694d217aa",
+  "timestamp": "2025-10-05T03:24:02.658669",
+  "correlation_id": "issue-123",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "developer",
+  "message_type": "task_start",
+  "payload": {
+    "task_id": "TASK-001",
+    "task_description": "Build feature A"
+  },
+  "message_id": "9b2d4f39-c586-4639-aa70-0bdae7b6e87c",
+  "timestamp": "2025-10-05T03:24:02.658727",
+  "correlation_id": "issue-100",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "developer",
+  "message_type": "task_start",
+  "payload": {
+    "task_id": "TASK-002",
+    "task_description": "Build feature B"
+  },
+  "message_id": "04384a88-7ac7-4d7c-bdaa-54c02b7ef6c2",
+  "timestamp": "2025-10-05T03:24:02.658731",
+  "correlation_id": "issue-100",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "developer",
+  "receiver_agent": "engineering_manager",
+  "message_type": "task_complete",
+  "payload": {
+    "task_id": "TASK-001",
+    "completion_status": "completed"
+  },
+  "message_id": "beda6ff8-02f9-47b1-abb4-cce8e576f7a4",
+  "timestamp": "2025-10-05T03:24:02.658735",
+  "correlation_id": "issue-100",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
+{
+  "sender_agent": "engineering_manager",
+  "receiver_agent": "tester",
+  "message_type": "task_start",
+  "payload": {
+    "task_id": "TASK-003",
+    "task_description": "Test feature A"
+  },
+  "message_id": "66a390cc-37a5-418e-888a-15fb9e5d073e",
+  "timestamp": "2025-10-05T03:24:02.658739",
+  "correlation_id": "issue-100",
+  "priority": 2,
+  "context_reference": null,
+  "artifacts": [],
+  "metadata": {},
+  "delivery_attempts": 0,
+  "max_delivery_attempts": 3,
+  "delivered": false,
+  "delivery_timestamp": null
+}
