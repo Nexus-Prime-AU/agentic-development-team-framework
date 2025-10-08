@@ -25,7 +25,9 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Initialize Flask app
-app = Flask(__name__, static_folder='static', static_url_path='/static')
+# Static folder is relative to this file's directory
+STATIC_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+app = Flask(__name__, static_folder=STATIC_FOLDER, static_url_path='/static')
 CORS(app)
 
 # Initialize managers
