@@ -6,13 +6,13 @@ framework:
   max_concurrent_processes: 10
   process_timeout_hours: 24
 
-# Target Project Settings
-# This defines where the framework will generate code and run operations
+# Target Project Settings (LEGACY - NOT USED)
+# NOTE: This config file is legacy and not used by the current framework.
+# Target directory is now specified as a command-line argument to run_sdlc.py
+# See run_sdlc.py --help for usage
 project:
-  # Path to the target Git repository where code will be written
-  # Set this to your actual project directory to work on external projects
-  # If same as working_directory, framework works on itself (default behavior)
-  repository_path: "/Users/shanespeering/Dev/tripflare"
+  # DEPRECATED: Use command-line argument instead
+  repository_path: null
 
   # Directory within repository where source code lives (relative to repository_path)
   source_directory: "src"

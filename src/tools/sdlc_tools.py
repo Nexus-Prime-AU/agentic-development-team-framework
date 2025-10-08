@@ -4,6 +4,7 @@ SDLC-Specific Tools for Agents
 These tools allow agents to work with SDLC artifacts like requirements, PRDs, tasks, etc.
 """
 
+import subprocess
 from pathlib import Path
 from typing import Dict, Any
 from claude_agent_sdk import tool
@@ -60,7 +61,7 @@ async def read_requirements(args: Dict[str, Any]) -> Dict[str, Any]:
 
 @tool(
     name="write_prd",
-    description="Write a Product Requirements Document for an issue",
+    description="Write a Product Requirements Document for an issue and commit to git",
     input_schema={
         "type": "object",
         "properties": {
@@ -79,13 +80,18 @@ async def read_requirements(args: Dict[str, Any]) -> Dict[str, Any]:
             "issues_dir": {
                 "type": "string",
                 "description": "Path to issues directory"
+            },
+            "use_git": {
+                "type": "boolean",
+                "description": "Whether to commit to git (default: true)",
+                "default": True
             }
         },
         "required": ["issue_number", "issue_title", "content", "issues_dir"]
     }
 )
 async def write_prd(args: Dict[str, Any]) -> Dict[str, Any]:
-    """Write PRD to issues directory"""
+    """Write PRD to issues directory and commit to git"""
     try:
         # Create issue directory
         issue_slug = args['issue_title'].lower().replace(' ', '-')
@@ -96,10 +102,40 @@ async def write_prd(args: Dict[str, Any]) -> Dict[str, Any]:
         prd_path = issue_dir / "PRD.md"
         prd_path.write_text(args['content'], encoding='utf-8')
 
+        result_msg = f"Successfully wrote PRD to {prd_path}"
+
+        # Git operations if enabled
+        use_git = args.get('use_git', True)
+        if use_git:
+            try:
+                # Get the project root (parent of issues_dir)
+                project_root = Path(args['issues_dir']).parent
+
+                # Add the PRD file
+                subprocess.run(
+                    ['git', 'add', str(prd_path)],
+                    cwd=str(project_root),
+                    check=True,
+                    capture_output=True
+                )
+
+                # Commit
+                commit_msg = f"Product Specialist: Create PRD for issue #{args['issue_number']}"
+                subprocess.run(
+                    ['git', 'commit', '-m', commit_msg],
+                    cwd=str(project_root),
+                    check=True,
+                    capture_output=True
+                )
+
+                result_msg += f"\nCommitted to git: {commit_msg}"
+            except subprocess.CalledProcessError as git_error:
+                result_msg += f"\nWarning: Git commit failed: {git_error.stderr.decode() if git_error.stderr else str(git_error)}"
+
         return {
             "content": [{
                 "type": "text",
-                "text": f"Successfully wrote PRD to {prd_path}"
+                "text": result_msg
             }]
         }
     except Exception as e:
@@ -177,7 +213,7 @@ async def read_prd(args: Dict[str, Any]) -> Dict[str, Any]:
 
 @tool(
     name="write_engineering_tasks",
-    description="Write engineering tasks breakdown for an issue",
+    description="Write engineering tasks breakdown for an issue and commit to git",
     input_schema={
         "type": "object",
         "properties": {
@@ -192,13 +228,18 @@ async def read_prd(args: Dict[str, Any]) -> Dict[str, Any]:
             "issues_dir": {
                 "type": "string",
                 "description": "Path to issues directory"
+            },
+            "use_git": {
+                "type": "boolean",
+                "description": "Whether to commit to git (default: true)",
+                "default": True
             }
         },
         "required": ["issue_number", "content", "issues_dir"]
     }
 )
 async def write_engineering_tasks(args: Dict[str, Any]) -> Dict[str, Any]:
-    """Write engineering tasks to issues directory"""
+    """Write engineering tasks to issues directory and commit to git"""
     try:
         issues_path = Path(args['issues_dir'])
 
@@ -218,10 +259,40 @@ async def write_engineering_tasks(args: Dict[str, Any]) -> Dict[str, Any]:
         tasks_path = issue_dirs[0] / "engineering-tasks.md"
         tasks_path.write_text(args['content'], encoding='utf-8')
 
+        result_msg = f"Successfully wrote engineering tasks to {tasks_path}"
+
+        # Git operations if enabled
+        use_git = args.get('use_git', True)
+        if use_git:
+            try:
+                # Get the project root (parent of issues_dir)
+                project_root = Path(args['issues_dir']).parent
+
+                # Add the tasks file
+                subprocess.run(
+                    ['git', 'add', str(tasks_path)],
+                    cwd=str(project_root),
+                    check=True,
+                    capture_output=True
+                )
+
+                # Commit
+                commit_msg = f"Lead Developer: Create engineering tasks for issue #{args['issue_number']}"
+                subprocess.run(
+                    ['git', 'commit', '-m', commit_msg],
+                    cwd=str(project_root),
+                    check=True,
+                    capture_output=True
+                )
+
+                result_msg += f"\nCommitted to git: {commit_msg}"
+            except subprocess.CalledProcessError as git_error:
+                result_msg += f"\nWarning: Git commit failed: {git_error.stderr.decode() if git_error.stderr else str(git_error)}"
+
         return {
             "content": [{
                 "type": "text",
-                "text": f"Successfully wrote engineering tasks to {tasks_path}"
+                "text": result_msg
             }]
         }
     except Exception as e:

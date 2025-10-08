@@ -116,6 +116,7 @@ CRITICAL PATHS - Use these EXACT values in your tool calls:
 - issues_dir: "{self.issues_dir}"
 - issue_number: "{issue_number}"
 - issue_title: "{issue_title}"
+- use_git: {str(self.use_git).lower()}
 
 Step 1: Call read_requirements with:
   issue_number: "{issue_number}"
@@ -125,9 +126,11 @@ Step 2: Call write_prd with:
   issue_number: "{issue_number}"
   issue_title: "{issue_title}"
   issues_dir: "{self.issues_dir}"
+  use_git: {str(self.use_git).lower()}
   content: <your PRD content>
 
-Make the PRD extremely detailed with all technical specifications."""
+Make the PRD extremely detailed with all technical specifications.
+{"The PRD will be automatically committed to git." if self.use_git else ""}"""
 
             await client.query(prompt)
 
@@ -154,6 +157,7 @@ Make the PRD extremely detailed with all technical specifications."""
 CRITICAL PATHS - Use these EXACT values in your tool calls:
 - issues_dir: "{self.issues_dir}"
 - issue_number: "{issue_number}"
+- use_git: {str(self.use_git).lower()}
 
 Step 1: Call read_prd with:
   issue_number: "{issue_number}"
@@ -162,9 +166,11 @@ Step 1: Call read_prd with:
 Step 2: Call write_engineering_tasks with:
   issue_number: "{issue_number}"
   issues_dir: "{self.issues_dir}"
+  use_git: {str(self.use_git).lower()}
   content: <your tasks content>
 
-Create a comprehensive task breakdown that a developer can follow to implement everything."""
+Create a comprehensive task breakdown that a developer can follow to implement everything.
+{"The tasks will be automatically committed to git." if self.use_git else ""}"""
 
             await client.query(prompt)
 
@@ -241,7 +247,7 @@ You have up to {self.max_turns} turns to complete this. Use them to iterate unti
     async def _phase_code_review(self, issue_number: str) -> str:
         """Phase 4: Code Reviewer reviews changes"""
 
-        config = get_code_reviewer_config(str(self.target_repo))
+        config = get_code_reviewer_config(str(self.target_dir))
 
         async with ClaudeSDKClient(options=config) as client:
             prompt = f"""Review the code changes for issue #{issue_number}.
@@ -249,7 +255,7 @@ You have up to {self.max_turns} turns to complete this. Use them to iterate unti
 Use git_diff to see what changed.
 Use read_file to review specific files in detail.
 
-Repository path: {self.target_repo}
+Repository path: {self.target_dir}
 
 Provide a thorough code review checking:
 - Security issues
@@ -277,31 +283,3 @@ End with either APPROVED or CHANGES_REQUESTED."""
         else:
             print(f"\n⚠️  Code review requested CHANGES for issue #{issue_number}")
             return "CHANGES_REQUESTED"
-
-
-async def main():
-    """Entry point for SDLC orchestrator"""
-    import sys
-
-    if len(sys.argv) < 2:
-        print("Usage: python -m src.orchestrator <issue_number>")
-        sys.exit(1)
-
-    issue_number = sys.argv[1]
-
-    # Get paths
-    framework_dir = os.getcwd()
-    target_repo = os.path.join(os.path.dirname(framework_dir), "tripflare")
-
-    # Create orchestrator
-    orchestrator = SDLCOrchestrator(
-        framework_dir=framework_dir,
-        target_repo=target_repo
-    )
-
-    # Run SDLC
-    await orchestrator.run_sdlc(issue_number)
-
-
-if __name__ == "__main__":
-    anyio.run(main)
