@@ -6,6 +6,7 @@ Coordinates the autonomous SDLC process using Claude Agent SDK agents.
 
 import anyio
 import os
+import time
 from pathlib import Path
 from claude_agent_sdk import ClaudeSDKClient, AssistantMessage, TextBlock, ResultMessage
 from src.agents.agent_configs import (
@@ -53,6 +54,9 @@ class SDLCOrchestrator:
         if anthropic_api_key:
             os.environ['ANTHROPIC_API_KEY'] = anthropic_api_key
 
+        # Turn tracking
+        self.turns_used = 0
+
     async def run_sdlc(self, issue_number: str):
         """
         Run the complete SDLC for an issue
@@ -61,30 +65,53 @@ class SDLCOrchestrator:
             issue_number: The issue number to process
         """
         print(f"\n{'='*80}")
-        print(f"Starting Autonomous SDLC for Issue #{issue_number}")
+        print(f"[STATUS] Starting SDLC for issue #{issue_number}")
         print(f"{'='*80}\n")
 
         try:
             # Phase 1: Product Specialist creates PRD
-            print("\n[Phase 1] Product Specialist (Tanya) - Creating PRD...")
+            print(f"[PHASE] Requirements")
+            print(f"[AGENT] Tanya")
+            print("Product Specialist (Tanya) - Creating PRD...")
+            start_time = time.time()
             issue_title = await self._phase_create_prd(issue_number)
+            duration_ms = int((time.time() - start_time) * 1000)
+            print(f'[TIMING] agent=Tanya task="Create PRD" duration_ms={duration_ms}')
 
             # Phase 2: Lead Developer creates engineering tasks
-            print("\n[Phase 2] Lead Developer (Cowboy) - Creating engineering tasks...")
+            print(f"\n[PHASE] Planning")
+            print(f"[AGENT] Cowboy")
+            print("Lead Developer (Cowboy) - Creating engineering tasks...")
+            start_time = time.time()
             await self._phase_create_tasks(issue_number)
+            duration_ms = int((time.time() - start_time) * 1000)
+            print(f'[TIMING] agent=Cowboy task="Create engineering tasks" duration_ms={duration_ms}')
 
             # Phase 3: Developer implements code
-            print("\n[Phase 3] Developer - Implementing code...")
+            print(f"\n[PHASE] Development")
+            print(f"[AGENT] Developer")
+            print("Developer - Implementing code...")
+            start_time = time.time()
             await self._phase_implement_code(issue_number)
+            duration_ms = int((time.time() - start_time) * 1000)
+            print(f'[TIMING] agent=Developer task="Implement code" duration_ms={duration_ms}')
+            print(f"[TURNS] used={self.turns_used} allocated={self.max_turns}")
 
             # Phase 4: Code Reviewer reviews changes (only if using git)
             if self.use_git:
-                print("\n[Phase 4] Code Reviewer (Colin) - Reviewing code...")
+                print(f"\n[PHASE] Review")
+                print(f"[AGENT] Colin")
+                print("Code Reviewer (Colin) - Reviewing code...")
+                start_time = time.time()
                 review_result = await self._phase_code_review(issue_number)
+                duration_ms = int((time.time() - start_time) * 1000)
+                print(f'[TIMING] agent=Colin task="Code review" duration_ms={duration_ms}')
             else:
-                print("\n[Phase 4] Skipping code review (git disabled)")
+                print(f"\n[STATUS] Skipping code review (git disabled)")
                 review_result = "SKIPPED"
 
+            print(f"\n[PHASE] Complete")
+            print(f"[COMPLETE] SDLC finished successfully")
             print(f"\n{'='*80}")
             print(f"SDLC Complete for Issue #{issue_number}")
             print(f"{'='*80}\n")
@@ -92,6 +119,7 @@ class SDLCOrchestrator:
             print(f"Review Result: {review_result}")
 
         except Exception as e:
+            print(f"[ERROR] SDLC Failed: {str(e)}")
             print(f"\n❌ SDLC Failed: {str(e)}")
             raise
 
@@ -233,14 +261,24 @@ You have up to {self.max_turns} turns to complete this. Use them to iterate unti
 
             await client.query(prompt)
 
-            # Collect response
+            # Collect response and count turns
             response_text = ""
+            turn_count = 0
             async for message in client.receive_response():
                 if isinstance(message, AssistantMessage):
+                    turn_count += 1
+                    # Log turn usage every 10 turns
+                    if turn_count % 10 == 0:
+                        self.turns_used = turn_count
+                        print(f"\n[TURNS] used={self.turns_used} allocated={self.max_turns}")
+
                     for block in message.content:
                         if isinstance(block, TextBlock):
                             response_text += block.text
                             print(block.text, end='', flush=True)
+
+            # Final turn count
+            self.turns_used = turn_count
 
         print(f"\n✅ Code implementation completed for issue #{issue_number}")
 
