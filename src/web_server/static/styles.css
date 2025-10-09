@@ -32,6 +32,15 @@
     animation: pulse-status 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+.status-completed {
+    background-color: #D1FAE5;
+    color: #065F46;
+}
+
+.status-completed::before {
+    background-color: #10B981;
+}
+
 .status-complete {
     background-color: #DBEAFE;
     color: #1E40AF;
@@ -39,6 +48,15 @@
 
 .status-complete::before {
     background-color: #3B82F6;
+}
+
+.status-failed {
+    background-color: #FEE2E2;
+    color: #991B1B;
+}
+
+.status-failed::before {
+    background-color: #EF4444;
 }
 
 .status-error {
@@ -455,5 +473,36 @@ input:focus-visible {
 
     #log-timing-data {
         grid-template-columns: 1fr;
+    }
+}
+
+/* Animated Border Snake for Log Viewer */
+
+/* Running status - pulsing blue border with box-shadow */
+#log-status-border.status-running-border {
+    box-shadow: inset 0 0 0 12px #3B82F6;
+    animation: pulse-border 2s ease-in-out infinite;
+    padding: 12px; /* Add padding to prevent content from covering the inset shadow */
+}
+
+/* Completed status - solid green border */
+#log-status-border.status-completed-border {
+    box-shadow: inset 0 0 0 12px #10B981;
+    padding: 12px; /* Add padding to prevent content from covering the inset shadow */
+}
+
+/* Failed/Killed status - solid red border */
+#log-status-border.status-failed-border,
+#log-status-border.status-killed-border {
+    box-shadow: inset 0 0 0 12px #EF4444;
+    padding: 12px; /* Add padding to prevent content from covering the inset shadow */
+}
+
+@keyframes pulse-border {
+    0%, 100% {
+        box-shadow: inset 0 0 0 12px #3B82F6;
+    }
+    50% {
+        box-shadow: inset 0 0 0 12px #60A5FA;
     }
 }

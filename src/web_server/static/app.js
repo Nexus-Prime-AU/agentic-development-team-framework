@@ -12,6 +12,7 @@ class Dashboard {
         this.filter = 'all';
         this.sortBy = 'created_at';
         this.sortDesc = true;
+        this.selectedProjects = new Set(); // Track selected project IDs for deletion
     }
 
     /**
@@ -20,7 +21,8 @@ class Dashboard {
     async init() {
         await this.loadProjects();
         this.render();
-        this.startAutoRefresh();
+        // REMOVED: Auto-refresh (TASK-2.4 - Bug Fix)
+        // this.startAutoRefresh();
         this.startTimeUpdates();
         this.attachEventListeners();
     }
@@ -33,6 +35,12 @@ class Dashboard {
         const refreshBtn = document.getElementById('refresh-btn');
         if (refreshBtn) {
             refreshBtn.addEventListener('click', () => this.refresh());
+        }
+
+        // Delete finished projects button
+        const deleteFinishedBtn = document.getElementById('delete-finished-btn');
+        if (deleteFinishedBtn) {
+            deleteFinishedBtn.addEventListener('click', () => this.deleteFinishedProjects());
         }
 
         // Start project button
@@ -87,6 +95,9 @@ class Dashboard {
             container.innerHTML = this.renderTable();
             this.attachTableEventListeners();
         }
+
+        // Update delete button state
+        this.updateDeleteButton();
     }
 
     /**
@@ -111,16 +122,33 @@ class Dashboard {
      */
     renderTable() {
         const sortedProjects = this.getSortedProjects();
+        const finishedProjects = sortedProjects.filter(p =>
+            p.status === 'completed' || p.status === 'killed' || p.status === 'failed'
+        );
+        const hasFinished = finishedProjects.length > 0;
+        const allSelected = hasFinished && finishedProjects.every(p => this.selectedProjects.has(p.id));
 
         return `
             <table class="projects-table">
                 <thead>
                     <tr>
+                        <th style="width: 40px;">
+                            ${hasFinished ? `
+                                <input
+                                    type="checkbox"
+                                    id="select-all-checkbox"
+                                    class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                    ${allSelected ? 'checked' : ''}
+                                    aria-label="Select all finished projects">
+                            ` : ''}
+                        </th>
                         <th>Project Name</th>
                         <th>Path</th>
                         <th>Status</th>
                         <th>Start Time</th>
-                        <th>Duration</th>
+                        <th>Duration / Cost</th>
+                        <th>Turns</th>
+                        <th>Agents</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -136,14 +164,39 @@ class Dashboard {
      */
     renderProjectRow(project) {
         const status = project.status || 'unknown';
-        const statusClass = `status-${status.toLowerCase()}`;
-        const statusText = status.charAt(0).toUpperCase() + status.slice(1);
+        // SECURITY FIX (CRITICAL-001): Sanitize status for CSS class name to prevent injection
+        const statusClass = `status-${this.escapeHtml(status.toLowerCase())}`;
+        // SECURITY FIX (CRITICAL-001): Sanitize status text to prevent XSS
+        const statusText = this.escapeHtml(status.charAt(0).toUpperCase() + status.slice(1));
 
         const startTime = this.formatDateTime(project.created_at);
-        const duration = this.calculateDuration(project.created_at, project.updated_at);
+
+        // Calculate duration and cost at $75/hour
+        const durationAndCost = this.calculateDurationAndCost(project.created_at, project.end_time, status);
+
+        // ISSUE #4: Display metrics (turns, agents)
+        const turnsUsed = project.turns_used || 0;
+        const maxTurns = project.max_turns || 100;
+        const activeAgents = project.active_agents || 0;
+        // active_agents can be either an int (count) or array (list of names)
+        const agentCount = typeof activeAgents === 'number' ? activeAgents : activeAgents.length;
+
+        // Check if project is finished (can be deleted)
+        const isFinished = status === 'completed' || status === 'killed' || status === 'failed';
+        const isSelected = this.selectedProjects.has(project.id);
 
         return `
             <tr data-project-id="${project.id}">
+                <td class="text-center">
+                    ${isFinished ? `
+                        <input
+                            type="checkbox"
+                            class="project-checkbox w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            data-project-id="${project.id}"
+                            ${isSelected ? 'checked' : ''}
+                            aria-label="Select ${this.escapeHtml(project.name)}">
+                    ` : ''}
+                </td>
                 <td class="font-medium text-gray-900">${this.escapeHtml(project.name)}</td>
                 <td class="text-sm text-gray-600 max-w-xs truncate" title="${this.escapeHtml(project.path)}">
                     ${this.escapeHtml(project.path)}
@@ -154,7 +207,17 @@ class Dashboard {
                     </span>
                 </td>
                 <td class="text-sm text-gray-600">${startTime}</td>
-                <td class="time-display" data-start="${project.created_at}">${duration}</td>
+                <td class="text-sm text-gray-600">
+                    ${durationAndCost}
+                </td>
+                <td class="text-sm text-gray-600 metrics-display"
+                    data-project-id="${project.id}">
+                    ${turnsUsed}/${maxTurns}
+                </td>
+                <td class="text-sm text-gray-600 metrics-display"
+                    data-project-id="${project.id}">
+                    ${agentCount}
+                </td>
                 <td>
                     <div class="flex gap-2">
                         <button
@@ -175,6 +238,17 @@ class Dashboard {
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                                 </svg>
                                 Kill
+                            </button>
+                        ` : ''}
+                        ${isFinished ? `
+                            <button
+                                class="action-btn action-btn-primary rerun-btn"
+                                data-project-id="${project.id}"
+                                aria-label="Re-run ${this.escapeHtml(project.name)}">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                </svg>
+                                Re-run
                             </button>
                         ` : ''}
                     </div>
@@ -204,6 +278,48 @@ class Dashboard {
                 }
             });
         });
+
+        // Re-run buttons
+        document.querySelectorAll('.rerun-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const projectId = e.currentTarget.dataset.projectId;
+                await this.rerunProject(projectId);
+            });
+        });
+
+        // Select all checkbox
+        const selectAllCheckbox = document.getElementById('select-all-checkbox');
+        if (selectAllCheckbox) {
+            selectAllCheckbox.addEventListener('change', (e) => {
+                const checked = e.target.checked;
+                const finishedProjects = this.projects.filter(p =>
+                    p.status === 'completed' || p.status === 'killed' || p.status === 'failed'
+                );
+
+                if (checked) {
+                    finishedProjects.forEach(p => this.selectedProjects.add(p.id));
+                } else {
+                    finishedProjects.forEach(p => this.selectedProjects.delete(p.id));
+                }
+
+                this.updateDeleteButton();
+                this.render();
+            });
+        }
+
+        // Individual project checkboxes
+        document.querySelectorAll('.project-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', (e) => {
+                const projectId = e.target.dataset.projectId;
+                if (e.target.checked) {
+                    this.selectedProjects.add(projectId);
+                } else {
+                    this.selectedProjects.delete(projectId);
+                }
+                this.updateDeleteButton();
+                this.render();
+            });
+        });
     }
 
     /**
@@ -212,7 +328,7 @@ class Dashboard {
     async viewLogs(projectId) {
         const project = this.projects.find(p => p.id === projectId);
         if (logViewer) {
-            logViewer.open(projectId, project?.name || 'Unknown Project');
+            logViewer.open(projectId, project?.name || 'Unknown Project', project?.status || 'unknown');
         }
     }
 
@@ -238,6 +354,103 @@ class Dashboard {
     }
 
     /**
+     * Re-run a finished project with same settings
+     */
+    async rerunProject(projectId) {
+        try {
+            const project = this.projects.find(p => p.id === projectId);
+            if (!project) {
+                throw new Error('Project not found');
+            }
+
+            // Create new project with same settings
+            const response = await fetch('/api/projects', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    path: project.path,
+                    git_enabled: project.git_enabled || false,
+                    max_turns: project.max_turns || 200
+                })
+            });
+
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+                throw new Error(error.error || `HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            await this.refresh();
+
+        } catch (error) {
+            console.error('Error re-running project:', error);
+            this.showError(`Failed to re-run project: ${error.message}`);
+        }
+    }
+
+    /**
+     * Delete selected projects
+     */
+    async deleteFinishedProjects() {
+        if (this.selectedProjects.size === 0) {
+            this.showError('No projects selected');
+            return;
+        }
+
+        const count = this.selectedProjects.size;
+        if (!confirm(`Delete ${count} selected project(s)?`)) {
+            return;
+        }
+
+        try {
+            // Delete selected projects sequentially to avoid race conditions
+            // (parallel deletes cause file locking issues in the data store)
+            const projectIds = Array.from(this.selectedProjects);
+
+            for (const projectId of projectIds) {
+                const response = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
+
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+                    throw new Error(error.error || `Failed to delete project ${projectId}`);
+                }
+            }
+
+            // Clear selection
+            this.selectedProjects.clear();
+            this.updateDeleteButton();
+
+            await this.refresh();
+
+        } catch (error) {
+            console.error('Error deleting projects:', error);
+            this.showError(`Failed to delete projects: ${error.message}`);
+        }
+    }
+
+    /**
+     * Update delete button text and state based on selection
+     */
+    updateDeleteButton() {
+        const deleteBtn = document.getElementById('delete-finished-btn');
+        if (!deleteBtn) return;
+
+        const count = this.selectedProjects.size;
+        const btnText = deleteBtn.querySelector('span');
+
+        if (count === 0) {
+            btnText.textContent = 'Delete Selected';
+            deleteBtn.disabled = true;
+            deleteBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        } else {
+            btnText.textContent = `Delete Selected (${count})`;
+            deleteBtn.disabled = false;
+            deleteBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+    }
+
+    /**
      * Get sorted projects
      */
     getSortedProjects() {
@@ -253,12 +466,11 @@ class Dashboard {
 
     /**
      * Start auto-refresh interval
+     * REMOVED: (TASK-2.4 - Bug Fix) Auto-refresh caused unnecessary API calls
      */
     startAutoRefresh() {
-        // Refresh every 3 seconds
-        this.autoRefreshInterval = setInterval(() => {
-            this.refresh();
-        }, 3000);
+        // Auto-refresh disabled - use manual refresh button instead
+        // This method is kept for backward compatibility but does nothing
     }
 
     /**
@@ -268,18 +480,84 @@ class Dashboard {
         // Update times every second
         this.timeUpdateInterval = setInterval(() => {
             this.updateElapsedTimes();
+            this.updateMetricsForRunningProjects();
         }, 1000);
     }
 
     /**
+     * Update metrics for running projects (ISSUE #4)
+     */
+    async updateMetricsForRunningProjects() {
+        const runningProjects = this.projects.filter(p => p.status === 'running');
+
+        for (const project of runningProjects) {
+            try {
+                const response = await fetch(`/api/projects/${project.id}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    const updatedProject = data.project;
+
+                    // Update metrics in our local cache
+                    const index = this.projects.findIndex(p => p.id === project.id);
+                    if (index !== -1) {
+                        this.projects[index] = updatedProject;
+                    }
+
+                    // Update UI metrics without full re-render
+                    this.updateMetricsDisplay(updatedProject);
+                }
+            } catch (error) {
+                console.debug(`Error updating metrics for project ${project.id}:`, error);
+            }
+        }
+    }
+
+    /**
+     * Update metrics display for a specific project
+     */
+    updateMetricsDisplay(project) {
+        const metricsElements = document.querySelectorAll(`.metrics-display[data-project-id="${project.id}"]`);
+
+        metricsElements.forEach(el => {
+            const parentCell = el.closest('td');
+            if (!parentCell) return;
+
+            const header = parentCell.cellIndex;
+            const table = parentCell.closest('table');
+            if (!table) return;
+
+            const headers = Array.from(table.querySelectorAll('th'));
+            const headerText = headers[header]?.textContent.trim();
+
+            if (headerText === 'Turns') {
+                el.textContent = `${project.turns_used || 0}/${project.max_turns || 100}`;
+            } else if (headerText === 'Agents') {
+                el.textContent = `${(project.active_agents || []).length}`;
+            }
+        });
+    }
+
+    /**
      * Update elapsed times in the UI
+     * TASK-2.5: Only update running projects, freeze duration for non-running
      */
     updateElapsedTimes() {
         document.querySelectorAll('.time-display').forEach(el => {
             const startTime = el.dataset.start;
+            const endTime = el.dataset.end;
+            const status = el.dataset.status;
+
             if (startTime) {
-                const duration = this.calculateDuration(startTime);
-                el.textContent = duration;
+                // Only update duration for running projects
+                if (status === 'running') {
+                    // Running: calculate from start to now
+                    const duration = this.calculateDuration(startTime, null);
+                    el.textContent = duration;
+                } else {
+                    // Non-running: frozen duration from start to end_time
+                    const duration = this.calculateDuration(startTime, endTime || null);
+                    el.textContent = duration;
+                }
             }
         });
     }
@@ -304,6 +582,42 @@ class Dashboard {
             const minutes = Math.floor((diff % 3600) / 60);
             return `${hours}h ${minutes}m`;
         }
+    }
+
+    /**
+     * Calculate project duration and cost at $75/hour
+     * Returns formatted string with both duration and cost
+     */
+    calculateDurationAndCost(startTime, endTime = null, status = 'running') {
+        const start = new Date(startTime);
+        const end = endTime ? new Date(endTime) : new Date();
+
+        // Calculate duration in milliseconds
+        const durationMs = end - start;
+
+        // Format duration
+        const seconds = Math.floor(durationMs / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const hours = Math.floor(minutes / 60);
+        const days = Math.floor(hours / 24);
+
+        let durationStr;
+        if (days > 0) {
+            durationStr = `${days}d ${hours % 24}h`;
+        } else if (hours > 0) {
+            durationStr = `${hours}h ${minutes % 60}m`;
+        } else if (minutes > 0) {
+            durationStr = `${minutes}m ${seconds % 60}s`;
+        } else {
+            durationStr = `${seconds}s`;
+        }
+
+        // Calculate cost at $75/hour
+        const durationHours = durationMs / (1000 * 60 * 60);
+        const cost = durationHours * 75;
+
+        // Return formatted string: "duration / $cost"
+        return `${durationStr} / $${cost.toFixed(2)}`;
     }
 
     /**
@@ -623,9 +937,13 @@ class LogViewer {
         this.modal = null;
         this.projectId = null;
         this.projectName = null;
+        this.projectStatus = 'unknown'; // Track project status for border styling
         this.pollInterval = null;
+        this.countdownInterval = null;
+        this.nextUpdateTime = null;
         this.autoScroll = true;
         this.rawLogs = '';
+        this.isOpen = false; // TASK-2.6: Track modal state for conditional polling
     }
 
     /**
@@ -658,10 +976,18 @@ class LogViewer {
         }
 
         // Auto-scroll toggle
+        // TASK-2.6: Start/stop polling when auto-scroll is toggled
         const autoScrollToggle = document.getElementById('log-auto-scroll');
         if (autoScrollToggle) {
             autoScrollToggle.addEventListener('change', (e) => {
                 this.autoScroll = e.target.checked;
+
+                // Start or stop polling based on auto-scroll state
+                if (this.autoScroll && this.isOpen) {
+                    this.startPolling();
+                } else {
+                    this.stopPolling();
+                }
             });
         }
 
@@ -693,10 +1019,13 @@ class LogViewer {
 
     /**
      * Open the log viewer
+     * TASK-2.6: Set isOpen flag and start polling conditionally
      */
-    async open(projectId, projectName) {
+    async open(projectId, projectName, projectStatus = 'unknown') {
         this.projectId = projectId;
         this.projectName = projectName;
+        this.projectStatus = projectStatus;
+        this.isOpen = true; // TASK-2.6: Track that modal is open
 
         if (!this.modal) return;
 
@@ -709,34 +1038,144 @@ class LogViewer {
         // Show modal
         this.modal.classList.remove('hidden');
 
-        // Load logs
+        // Update border based on status
+        this.updateBorder();
+
+        // Load logs - this will parse and potentially update status
         await this.loadLogs();
 
-        // Start polling for updates (every 2 seconds)
-        this.startPolling();
+        // After loading logs, re-check status (logs may have updated it)
+        // Parse logs to detect actual completion status
+        this.parseAndDisplayTimingMetrics(this.rawLogs);
+
+        // Update border again after parsing logs
+        this.updateBorder();
+
+        // ISSUE #5: Only start polling if status is still 'running' after log parse
+        const isRunning = this.projectStatus === 'running';
+        if (this.autoScroll && isRunning) {
+            this.startPolling();
+        }
     }
 
     /**
      * Close the log viewer
+     * TASK-2.6: Clear isOpen flag and stop polling
      */
     close() {
         if (!this.modal) return;
 
+        this.isOpen = false; // TASK-2.6: Track that modal is closed
         this.modal.classList.add('hidden');
-        this.stopPolling();
+        this.stopPolling(); // TASK-2.6: Stop polling when modal closes
         this.projectId = null;
         this.projectName = null;
         this.rawLogs = '';
     }
 
     /**
+     * Update modal border based on project status
+     * - Running: Pulsing blue border
+     * - Completed: Solid green border
+     * - Failed/Killed: Solid red border
+     */
+    updateBorder() {
+        const borderEl = document.getElementById('log-status-border');
+        if (!borderEl) return;
+
+        // Remove all status classes
+        borderEl.classList.remove('status-running-border', 'status-completed-border', 'status-failed-border', 'status-killed-border');
+
+        // Add appropriate class based on status
+        if (this.projectStatus === 'running') {
+            borderEl.classList.add('status-running-border');
+        } else if (this.projectStatus === 'completed') {
+            borderEl.classList.add('status-completed-border');
+        } else if (this.projectStatus === 'failed') {
+            borderEl.classList.add('status-failed-border');
+        } else if (this.projectStatus === 'killed') {
+            borderEl.classList.add('status-killed-border');
+        }
+    }
+
+    /**
      * Start polling for log updates
+     * TASK-2.6: Only poll when modal is open AND auto-scroll is enabled
      */
     startPolling() {
         this.stopPolling();
-        this.pollInterval = setInterval(() => {
-            this.loadLogs();
-        }, 2000);
+
+        // ISSUE #5: Only poll running projects
+        const isRunning = this.projectStatus === 'running';
+
+        // TASK-2.6: Only start polling if modal is open AND auto-scroll is enabled AND project is running
+        if (this.isOpen && this.autoScroll && isRunning) {
+            this.pollInterval = setInterval(() => {
+                this.loadLogs();
+            }, 2000);
+
+            // Start countdown timer
+            this.startCountdown();
+        }
+    }
+
+    /**
+     * Start countdown timer showing time until next update
+     */
+    startCountdown() {
+        this.stopCountdown();
+
+        if (!this.isOpen || !this.autoScroll) return;
+
+        this.nextUpdateTime = Date.now() + 2000;
+        this.updateCountdown();
+
+        this.countdownInterval = setInterval(() => {
+            this.updateCountdown();
+        }, 100); // Update every 100ms for smooth countdown
+    }
+
+    /**
+     * Update countdown display
+     */
+    updateCountdown() {
+        const countdownEl = document.getElementById('log-next-update');
+        if (!countdownEl) return;
+
+        if (!this.isOpen || !this.autoScroll) {
+            countdownEl.classList.add('hidden');
+            return;
+        }
+
+        const remaining = Math.max(0, this.nextUpdateTime - Date.now());
+        const seconds = (remaining / 1000).toFixed(1);
+
+        // ISSUE #5: Only update text if it changed to prevent flashing
+        const newText = `(next update in ${seconds}s)`;
+        if (countdownEl.textContent !== newText) {
+            countdownEl.textContent = newText;
+        }
+        countdownEl.classList.remove('hidden');
+
+        // Reset timer when it reaches zero
+        if (remaining <= 0) {
+            this.nextUpdateTime = Date.now() + 2000;
+        }
+    }
+
+    /**
+     * Stop countdown timer
+     */
+    stopCountdown() {
+        if (this.countdownInterval) {
+            clearInterval(this.countdownInterval);
+            this.countdownInterval = null;
+        }
+
+        const countdownEl = document.getElementById('log-next-update');
+        if (countdownEl) {
+            countdownEl.classList.add('hidden');
+        }
     }
 
     /**
@@ -747,6 +1186,7 @@ class LogViewer {
             clearInterval(this.pollInterval);
             this.pollInterval = null;
         }
+        this.stopCountdown();
     }
 
     /**
@@ -772,12 +1212,15 @@ class LogViewer {
             // Update line count
             this.updateLineCount();
 
-            // Auto-scroll to bottom if enabled
-            if (this.autoScroll) {
-                this.scrollToBottom();
-            }
-
             this.setStatus('Updated');
+
+            // Auto-scroll to bottom if enabled (use setTimeout to ensure ALL DOM updates complete)
+            if (this.autoScroll) {
+                // Use requestAnimationFrame for smoother scroll after DOM updates
+                requestAnimationFrame(() => {
+                    this.scrollToBottom();
+                });
+            }
 
         } catch (error) {
             console.error('Error loading logs:', error);
@@ -839,6 +1282,7 @@ class LogViewer {
             total_elapsed: 0,
             phases: {},
             agents: {},
+            active_agents: new Set(),  // Track all agents that have started
             turns_used: 0,
             turns_allocated: 0
         };
@@ -847,6 +1291,17 @@ class LogViewer {
 
         // Extract timing data
         lines.forEach(line => {
+            // Parse AGENT markers to track agents as soon as they start
+            const agentMatch = line.match(/\[AGENT\]\s+(\S+)/);
+            if (agentMatch) {
+                const agent = agentMatch[1];
+                metrics.active_agents.add(agent);
+                // Initialize agent metrics even before timing data comes in
+                if (!metrics.agents[agent]) {
+                    metrics.agents[agent] = { total_ms: 0, count: 0 };
+                }
+            }
+
             // Parse TIMING markers
             const timingMatch = line.match(/\[TIMING\]\s+agent=(\S+)\s+task="([^"]+)"\s+duration_ms=(\d+)/);
             if (timingMatch) {
@@ -858,6 +1313,7 @@ class LogViewer {
                 }
                 metrics.agents[agent].total_ms += durationMs;
                 metrics.agents[agent].count += 1;
+                metrics.active_agents.add(agent);
             }
 
             // Parse TURNS markers
@@ -875,6 +1331,24 @@ class LogViewer {
                     metrics.phases[phase] = { count: 0 };
                 }
                 metrics.phases[phase].count += 1;
+            }
+
+            // Detect completion
+            if (line.includes('[COMPLETE]') || line.includes('SDLC Complete') || line.includes('SDLC Process Completed Successfully')) {
+                // Update project status to completed
+                const previousStatus = this.projectStatus;
+                this.projectStatus = 'completed';
+
+                // Update border if status changed
+                if (previousStatus !== 'completed') {
+                    this.updateBorder();
+                    this.stopPolling(); // Stop polling when complete
+
+                    // Refresh the main dashboard to update project status
+                    if (window.dashboard) {
+                        window.dashboard.loadProjects();
+                    }
+                }
             }
         });
 
@@ -930,8 +1404,8 @@ class LogViewer {
             </div>
         `;
 
-        // Agent breakdown card
-        const agentCount = Object.keys(metrics.agents).length;
+        // Agent breakdown card - use active_agents set size for immediate updates
+        const agentCount = metrics.active_agents ? metrics.active_agents.size : Object.keys(metrics.agents).length;
         html += `
             <div class="timing-card">
                 <div class="timing-card-header">
@@ -1093,4 +1567,7 @@ document.addEventListener('DOMContentLoaded', () => {
     dashboard.init();
     dialog.init();
     logViewer.init();
+
+    // Make dashboard globally accessible for log viewer completion callback
+    window.dashboard = dashboard;
 });
