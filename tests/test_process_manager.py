@@ -132,21 +132,23 @@ class TestKillProject:
         # Mock process and children
         mock_child = Mock()
         mock_child.pid = 12346
-        mock_child.kill = Mock()
+        mock_child.terminate = Mock()
 
         mock_process = Mock()
         mock_process.pid = 12345
         mock_process.children.return_value = [mock_child]
-        mock_process.kill = Mock()
+        mock_process.terminate = Mock()
         mock_process.wait = Mock()
 
         mock_process_class.return_value = mock_process
 
         result = process_manager.kill_project(12345)
 
-        assert result is True
-        mock_child.kill.assert_called_once()
-        mock_process.kill.assert_called_once()
+        assert result['success'] is True
+        assert result['status'] == 'killed'
+        assert 'end_time' in result
+        mock_child.terminate.assert_called_once()
+        mock_process.terminate.assert_called_once()
         mock_process.wait.assert_called_once()
 
     @patch('psutil.pid_exists')
@@ -156,7 +158,9 @@ class TestKillProject:
 
         result = process_manager.kill_project(12345)
 
-        assert result is False
+        assert result['success'] is False
+        assert result['status'] == 'completed'
+        assert 'end_time' in result
 
     @patch('psutil.Process')
     @patch('psutil.pid_exists')
@@ -167,7 +171,8 @@ class TestKillProject:
 
         result = process_manager.kill_project(12345)
 
-        assert result is False
+        assert result['success'] is False
+        assert result['status'] == 'completed'
 
     @patch('psutil.Process')
     @patch('psutil.pid_exists')
@@ -182,7 +187,8 @@ class TestKillProject:
 
         result = process_manager.kill_project(12345)
 
-        assert result is True
+        assert result['success'] is True
+        assert result['status'] == 'killed'
         mock_killpg.assert_called_once()
 
     @patch('psutil.Process')
@@ -198,7 +204,8 @@ class TestKillProject:
 
         result = process_manager.kill_project(12345)
 
-        assert result is False
+        assert result['success'] is False
+        assert result['status'] == 'failed'
 
     @patch('psutil.Process')
     @patch('psutil.pid_exists')
@@ -209,21 +216,22 @@ class TestKillProject:
         # Mock child that raises NoSuchProcess
         mock_child = Mock()
         mock_child.pid = 12346
-        mock_child.kill.side_effect = psutil.NoSuchProcess(12346)
+        mock_child.terminate.side_effect = psutil.NoSuchProcess(12346)
 
         mock_process = Mock()
         mock_process.pid = 12345
         mock_process.children.return_value = [mock_child]
-        mock_process.kill = Mock()
+        mock_process.terminate = Mock()
         mock_process.wait = Mock()
 
         mock_process_class.return_value = mock_process
 
         result = process_manager.kill_project(12345)
 
-        assert result is True
-        # Should still kill parent even if child fails
-        mock_process.kill.assert_called_once()
+        assert result['success'] is True
+        assert result['status'] == 'killed'
+        # Should still terminate parent even if child fails
+        mock_process.terminate.assert_called_once()
 
 
 class TestGetProcessStatus:

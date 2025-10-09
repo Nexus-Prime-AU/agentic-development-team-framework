@@ -149,6 +149,13 @@ class DataStore:
                 'id': project_id,
                 'created_at': now,
                 'updated_at': now,
+                'end_time': None,  # Track when process completes
+                'status': project_data.get('status', 'running'),  # Track process status
+                # ISSUE #4: Add metrics tracking fields
+                'turns_used': 0,
+                'max_turns': project_data.get('max_turns', 100),
+                'active_agents': [],
+                'total_time_ms': 0,
                 **project_data
             }
 
@@ -238,3 +245,32 @@ class DataStore:
 
             logger.warning(f"Project {project_id} not found for deletion")
             return False
+
+    def update_metrics(self, project_id: str, metrics: Dict[str, Any]) -> bool:
+        """
+        Update project metrics (turns_used, active_agents, total_time_ms).
+
+        Args:
+            project_id: Project UUID
+            metrics: Dict containing metric updates
+
+        Returns:
+            True if updated, False if not found
+        """
+        # Extract only the metrics we care about
+        updates = {}
+        if 'turns_used' in metrics:
+            updates['turns_used'] = int(metrics['turns_used'])
+        if 'active_agents' in metrics:
+            # active_agents can be either an int (count) or a list
+            if isinstance(metrics['active_agents'], (list, tuple)):
+                updates['active_agents'] = list(metrics['active_agents'])
+            else:
+                # If it's an int, just store it as-is
+                updates['active_agents'] = int(metrics['active_agents'])
+        if 'total_time_ms' in metrics:
+            updates['total_time_ms'] = int(metrics['total_time_ms'])
+
+        if updates:
+            return self.update_project(project_id, updates)
+        return False

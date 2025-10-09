@@ -234,7 +234,11 @@ class TestSaveProject:
         assert 'id' in saved
         assert 'created_at' in saved
         assert 'updated_at' in saved
+        assert 'end_time' in saved
+        assert 'status' in saved
         assert saved['created_at'].endswith('Z')
+        assert saved['end_time'] is None  # Initially null
+        assert saved['status'] == 'running'  # Default status
 
     def test_save_multiple_projects(self, data_store):
         """Test saving multiple projects."""
@@ -349,6 +353,26 @@ class TestUpdateProject:
         assert updated['status'] == 'completed'
         assert updated['pid'] is None
         assert updated['end_time'] == '2025-10-08T12:00:00Z'
+
+    def test_update_project_end_time_and_status(self, data_store):
+        """Test updating end_time and status when process terminates."""
+        project_id = data_store.save_project({'name': 'test', 'pid': 12345})
+
+        # Verify initial state
+        project = data_store.get_project(project_id)
+        assert project['status'] == 'running'
+        assert project['end_time'] is None
+
+        # Update when killed
+        data_store.update_project(project_id, {
+            'end_time': '2025-10-09T14:30:00Z',
+            'status': 'killed'
+        })
+
+        updated = data_store.get_project(project_id)
+        assert updated['status'] == 'killed'
+        assert updated['end_time'] == '2025-10-09T14:30:00Z'
+        assert 'updated_at' in updated
 
 
 class TestDeleteProject:

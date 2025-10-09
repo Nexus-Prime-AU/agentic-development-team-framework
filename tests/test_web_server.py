@@ -229,7 +229,11 @@ class TestDeleteProject:
             'pid': 12345
         }
         mock_data_store.get_project.return_value = mock_project
-        mock_process_manager.kill_project.return_value = True
+        mock_process_manager.kill_project.return_value = {
+            'success': True,
+            'end_time': '2025-10-09T12:00:00Z',
+            'status': 'killed'
+        }
 
         response = client.delete('/api/projects/test-123')
 
@@ -238,7 +242,10 @@ class TestDeleteProject:
         assert 'message' in data
         assert 'killed successfully' in data['message']
         mock_process_manager.kill_project.assert_called_once_with(12345)
-        mock_data_store.update_project.assert_called_once_with('test-123', {'status': 'killed'})
+        mock_data_store.update_project.assert_called_once_with('test-123', {
+            'end_time': '2025-10-09T12:00:00Z',
+            'status': 'killed'
+        })
 
     def test_delete_project_not_found(self, client, mock_data_store):
         """Test error when project not found."""
@@ -274,13 +281,19 @@ class TestDeleteProject:
             'pid': 12345
         }
         mock_data_store.get_project.return_value = mock_project
-        mock_process_manager.kill_project.return_value = False
+        mock_process_manager.kill_project.return_value = {
+            'success': False,
+            'end_time': '2025-10-09T12:00:00Z',
+            'status': 'completed'
+        }
 
         response = client.delete('/api/projects/test-123')
 
         assert response.status_code == 200
         data = json.loads(response.data)
         assert 'already terminated' in data['message']
+        # Still update end_time and status even if already dead
+        mock_data_store.update_project.assert_called_once()
 
     def test_delete_project_error_handling(self, client, mock_data_store):
         """Test error handling when deletion fails."""
@@ -405,6 +418,105 @@ class TestErrorHandlers:
         assert response.status_code == 500
         data = json.loads(response.data)
         assert 'error' in data
+
+
+class TestSecurityPatches:
+    """Test security patches for CRITICAL vulnerabilities."""
+
+    def test_status_validation_whitelist(self):
+        """Test that status validation whitelist works correctly (CRITICAL-002)."""
+        from src.web_server.process_manager import _validate_status, VALID_STATUSES
+
+        # Valid statuses should pass
+        assert _validate_status('running') == 'running'
+        assert _validate_status('killed') == 'killed'
+        assert _validate_status('completed') == 'completed'
+        assert _validate_status('failed') == 'failed'
+
+        # Invalid statuses should raise ValueError
+        with pytest.raises(ValueError, match="Invalid status"):
+            _validate_status('<script>alert("XSS")</script>')
+
+        with pytest.raises(ValueError, match="Invalid status"):
+            _validate_status('malicious_status')
+
+        with pytest.raises(ValueError, match="Invalid status"):
+            _validate_status('')
+
+        with pytest.raises(ValueError, match="Invalid status"):
+            _validate_status('unknown')
+
+    def test_delete_project_invalid_kill_result_type(self, client, mock_data_store, mock_process_manager):
+        """Test error handling when kill_project returns wrong type (CRITICAL-003)."""
+        mock_project = {'id': 'test-123', 'pid': 12345}
+        mock_data_store.get_project.return_value = mock_project
+
+        # Mock kill_project returning invalid type (not dict)
+        mock_process_manager.kill_project.return_value = "invalid"
+
+        response = client.delete('/api/projects/test-123')
+
+        assert response.status_code == 500
+        data = json.loads(response.data)
+        assert 'error' in data
+        assert 'Failed to kill project' in data['error']
+
+    def test_delete_project_missing_end_time(self, client, mock_data_store, mock_process_manager):
+        """Test error handling when kill_project result missing end_time (CRITICAL-003)."""
+        mock_project = {'id': 'test-123', 'pid': 12345}
+        mock_data_store.get_project.return_value = mock_project
+
+        # Mock kill_project returning dict without end_time
+        mock_process_manager.kill_project.return_value = {
+            'success': True,
+            'status': 'killed'
+            # Missing 'end_time'
+        }
+
+        response = client.delete('/api/projects/test-123')
+
+        assert response.status_code == 500
+        data = json.loads(response.data)
+        assert 'error' in data
+        assert 'Failed to kill project' in data['error']
+
+    def test_delete_project_missing_status(self, client, mock_data_store, mock_process_manager):
+        """Test error handling when kill_project result missing status (CRITICAL-003)."""
+        mock_project = {'id': 'test-123', 'pid': 12345}
+        mock_data_store.get_project.return_value = mock_project
+
+        # Mock kill_project returning dict without status
+        mock_process_manager.kill_project.return_value = {
+            'success': True,
+            'end_time': '2025-10-09T12:00:00Z'
+            # Missing 'status'
+        }
+
+        response = client.delete('/api/projects/test-123')
+
+        assert response.status_code == 500
+        data = json.loads(response.data)
+        assert 'error' in data
+        assert 'Failed to kill project' in data['error']
+
+    def test_delete_project_whitelisted_status_only(self, client, mock_data_store, mock_process_manager):
+        """Test that delete endpoint only accepts whitelisted status values (CRITICAL-002)."""
+        mock_project = {'id': 'test-123', 'pid': 12345}
+        mock_data_store.get_project.return_value = mock_project
+
+        # Test with valid whitelisted status
+        mock_process_manager.kill_project.return_value = {
+            'success': True,
+            'end_time': '2025-10-09T12:00:00Z',
+            'status': 'killed'
+        }
+
+        response = client.delete('/api/projects/test-123')
+        assert response.status_code == 200
+
+        # Verify status was from whitelist
+        update_args = mock_data_store.update_project.call_args[0][1]
+        assert update_args['status'] in ['running', 'killed', 'completed', 'failed']
 
 
 class TestMainFunction:

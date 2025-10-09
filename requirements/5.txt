@@ -1,0 +1,34 @@
+Title: Web UI Bug Fixes - Scroll, Status Detection, Flashing Timer, Delete UX
+
+Description:
+Multiple UI/UX issues need fixing in the web server interface:
+
+1. **Log Viewer Scroll Broken**
+   - Scroll works initially but stops working after first metrics update
+   - Root cause: Timing metrics panel above log container changes height when agent breakdown appears
+   - This causes layout shift that breaks scroll position
+   - Need to either: fix layout to prevent shifts OR preserve scroll position across updates
+
+2. **Process Completion Not Detected**
+   - SDLC process completes (logs show "SDLC Process Completed Successfully")
+   - But UI still shows status as "running"
+   - Need to check if PID is still alive and update status to "completed" when process exits
+
+3. **Flashing Countdown Timer**
+   - "(next update in X.Xs)" text flashes/redraws every 100ms
+   - Visually distracting
+   - Should update smoothly without visible flashing
+
+4. **Delete UX - Needs Checkboxes**
+   - Current "Delete Finished" button deletes ALL finished projects with one click
+   - User wants checkbox selection instead
+   - Should be able to select which projects to delete
+   - Delete button only active when 1+ projects selected
+
+Technical Details:
+- Server: `/Users/shanespeering/Dev/dev team 1a/src/web_server/`
+- Frontend: `/Users/shanespeering/Dev/dev team 1a/src/web_server/static/`
+- Metrics tracking works (117/300 turns displayed correctly)
+- Delete API works (returns 200) but UX needs improvement
+
+Priority: Medium - UI is functional but has poor UX
