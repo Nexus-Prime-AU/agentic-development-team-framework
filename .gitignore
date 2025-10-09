@@ -37,3 +37,6 @@ test_sdk.py
 # requirements/
 # issues/
 .env
+
+# Runtime data
+data/
