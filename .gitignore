@@ -32,6 +32,8 @@ test_sdk.py
 /tmp/
 
 # Project-specific
-requirements/
-issues/
+# Note: requirements/ and issues/ are typically for TARGET projects
+# The framework's own issues/ folder should be tracked in Git
+# requirements/
+# issues/
 .env

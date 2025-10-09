@@ -1,0 +1,50 @@
+Title: Next JS Web Application with NextAuth Authentication 
+
+Tech Stack:
+
+Next JS latest stable release
+Tailwind and the best REACT JS Component best practices.
+
+Database is to be MongoDB
+
+The database abstraction layer (DAL) is to be mongoose.
+
+All database operations are to be through the DAL.
+
+Typscript and Object Orientated Code practices
+
+Design patterns are to be documented in code through comments.
+
+All code is to be commented.
+
+All git commits are to be well documented.
+
+Requirements:
+
+
+
+Success Criteria:
+1. The web site has user authentication with the following roles:
+    a. Site Admin (Web Site highest Admin Role)
+    b. User (A fully registered user) Email validated
+    c. Registrant (A user who has not validated their email)
+2. Site Admin Tools:
+    a. User Management:
+        i. Create New Users
+        ii. Update Users
+        iii. Disable Users
+        iv. Delete Users
+    b. System Audit Log Viewer:
+        i. Site Admin can view any and all audit logs.
+        ii. Audit logs CANNOT BE altered.
+3. Feature from another base:
+    a. Style System (/Users/shanespeering/Dev/finance-tracker-team-1/claude_docs/claude_prompt_for_theme_engine.md)
+        i. Users can change themes using a drop down selector in the top navigation bar. 
+        ii. The system has a number of default themes
+        iii. Users can create themes that they can use and only they can use
+        iv. Users can submit their themes to the site admins to be considered for community themes, these are themes the site admins have approved.
+        v. Themes are persisted through logins, they load as part of the users profile.
+    b. Audit Logging (/Users/shanespeering/Dev/finance-tracker-team-1/claude_docs/claude_prompt_audit_logging.md):
+        i. Any user action that, creates, updates or deletes, any information within the system, an audit log should be created.
+        ii. Site Admin will have a Site Admins Audit Log viewer where they can see ALL audit logs.
+        iii. Users will also have a audit log viewer that will show them ANY audit log THEY ARE MENTIONED IN, ONLY

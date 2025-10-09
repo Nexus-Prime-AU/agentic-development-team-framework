@@ -1,0 +1,62 @@
+Title: Add User Authentication Feature
+
+# Optional: Override default project path from config.yaml
+# If not specified, uses config.project.repository_path
+Project: /Users/shanespeering/Dev/my-app
+
+# Optional: Override default source directory
+# If not specified, uses config.project.source_directory
+Source Directory: src
+
+# Optional: Override default test directory
+# If not specified, uses config.project.test_directory
+Test Directory: tests
+
+## Description
+Implement a basic user authentication system with email and password.
+
+The system should allow users to register, login, and logout. Passwords must be securely hashed using bcrypt. Sessions should be managed with JWT tokens.
+
+## Requirements
+
+- User registration with email and password
+- Email validation (must be valid email format)
+- Password requirements:
+  - Minimum 8 characters
+  - At least one uppercase letter
+  - At least one number
+  - At least one special character
+- Secure password hashing using bcrypt
+- User login with email/password validation
+- JWT token generation on successful login
+- Token-based session management
+- Logout functionality (token invalidation)
+- Protected routes requiring authentication
+
+## Success Criteria
+
+- Users can successfully register with valid credentials
+- Invalid email formats are rejected during registration
+- Weak passwords are rejected with clear error messages
+- Passwords are hashed before storage (never stored in plaintext)
+- Users can login with correct credentials
+- Invalid credentials show appropriate error message
+- JWT tokens are generated and returned on successful login
+- Protected routes require valid JWT token
+- Users can logout and tokens are invalidated
+- Session persists across page reloads until logout
+
+## Additional Instructions
+
+- Use industry-standard security practices
+- Follow OWASP authentication best practices
+- Include comprehensive error handling
+- Write integration tests for all auth flows
+- Add API documentation for authentication endpoints
+
+## Technical Notes
+
+- Backend: Node.js with Express
+- Database: PostgreSQL
+- Authentication: JWT with bcrypt
+- Testing: Jest for unit/integration tests

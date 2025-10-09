@@ -6,6 +6,9 @@ Coordinates the autonomous SDLC process using Claude Agent SDK agents.
 
 import anyio
 import os
+import time
+import json
+import logging
 from pathlib import Path
 from claude_agent_sdk import ClaudeSDKClient, AssistantMessage, TextBlock, ResultMessage
 from src.agents.agent_configs import (
@@ -53,6 +56,31 @@ class SDLCOrchestrator:
         if anthropic_api_key:
             os.environ['ANTHROPIC_API_KEY'] = anthropic_api_key
 
+        # Turn tracking
+        self.turns_used = 0
+        self.active_agents = []
+        self.all_agents_used = set()  # Track all unique agents used in SDLC
+
+        # Metrics file path
+        self.metrics_file = self.logs_dir / "metrics.json"
+
+        # Logger - uses root logger configuration from run_sdlc.py
+        self.logger = logging.getLogger(__name__)
+
+    def _write_metrics(self):
+        """Write current metrics to JSON file for web server polling."""
+        try:
+            metrics = {
+                "turns_used": self.turns_used,
+                "max_turns": self.max_turns,
+                "active_agents": list(self.all_agents_used),  # Export list of all unique agents
+                "current_agent": self.active_agents[-1] if self.active_agents else None
+            }
+            with open(self.metrics_file, 'w') as f:
+                json.dump(metrics, f)
+        except Exception as e:
+            self.logger.debug(f"Failed to write metrics: {e}")
+
     async def run_sdlc(self, issue_number: str):
         """
         Run the complete SDLC for an issue
@@ -60,39 +88,82 @@ class SDLCOrchestrator:
         Args:
             issue_number: The issue number to process
         """
-        print(f"\n{'='*80}")
-        print(f"Starting Autonomous SDLC for Issue #{issue_number}")
-        print(f"{'='*80}\n")
+        self.logger.info("="*80)
+        self.logger.info(f"[STATUS] Starting SDLC for issue #{issue_number}")
+        self.logger.info("="*80)
 
         try:
             # Phase 1: Product Specialist creates PRD
-            print("\n[Phase 1] Product Specialist (Tanya) - Creating PRD...")
+            self.logger.info("[PHASE] Requirements")
+            self.logger.info("[AGENT] Tanya")
+            self.logger.info("Product Specialist (Tanya) - Creating PRD...")
+            self.active_agents = ["Tanya"]
+            self.all_agents_used.add("Tanya")
+            self._write_metrics()
+            start_time = time.time()
             issue_title = await self._phase_create_prd(issue_number)
+            duration_ms = int((time.time() - start_time) * 1000)
+            self.logger.info(f'[TIMING] agent=Tanya task="Create PRD" duration_ms={duration_ms}')
 
             # Phase 2: Lead Developer creates engineering tasks
-            print("\n[Phase 2] Lead Developer (Cowboy) - Creating engineering tasks...")
+            self.logger.info("")
+            self.logger.info("[PHASE] Planning")
+            self.logger.info("[AGENT] Cowboy")
+            self.logger.info("Lead Developer (Cowboy) - Creating engineering tasks...")
+            self.active_agents = ["Cowboy"]
+            self.all_agents_used.add("Cowboy")
+            self._write_metrics()
+            start_time = time.time()
             await self._phase_create_tasks(issue_number)
+            duration_ms = int((time.time() - start_time) * 1000)
+            self.logger.info(f'[TIMING] agent=Cowboy task="Create engineering tasks" duration_ms={duration_ms}')
 
             # Phase 3: Developer implements code
-            print("\n[Phase 3] Developer - Implementing code...")
+            self.logger.info("")
+            self.logger.info("[PHASE] Development")
+            self.logger.info("[AGENT] Developer")
+            self.logger.info("Developer - Implementing code...")
+            self.active_agents = ["Developer"]
+            self.all_agents_used.add("Developer")
+            self._write_metrics()
+            start_time = time.time()
             await self._phase_implement_code(issue_number)
+            duration_ms = int((time.time() - start_time) * 1000)
+            self.logger.info(f'[TIMING] agent=Developer task="Implement code" duration_ms={duration_ms}')
+            self.logger.info(f"[TURNS] used={self.turns_used} allocated={self.max_turns}")
 
             # Phase 4: Code Reviewer reviews changes (only if using git)
             if self.use_git:
-                print("\n[Phase 4] Code Reviewer (Colin) - Reviewing code...")
+                self.logger.info("")
+                self.logger.info("[PHASE] Review")
+                self.logger.info("[AGENT] Colin")
+                self.logger.info("Code Reviewer (Colin) - Reviewing code...")
+                self.active_agents = ["Colin"]
+                self.all_agents_used.add("Colin")
+                self._write_metrics()
+                start_time = time.time()
                 review_result = await self._phase_code_review(issue_number)
+                duration_ms = int((time.time() - start_time) * 1000)
+                self.logger.info(f'[TIMING] agent=Colin task="Code review" duration_ms={duration_ms}')
             else:
-                print("\n[Phase 4] Skipping code review (git disabled)")
+                self.logger.info("")
+                self.logger.info("[STATUS] Skipping code review (git disabled)")
                 review_result = "SKIPPED"
 
-            print(f"\n{'='*80}")
-            print(f"SDLC Complete for Issue #{issue_number}")
-            print(f"{'='*80}\n")
+            self.logger.info("")
+            self.logger.info("[PHASE] Complete")
+            self.logger.info("[COMPLETE] SDLC finished successfully")
+            self.active_agents = []
+            self._write_metrics()
+            self.logger.info("="*80)
+            self.logger.info(f"SDLC Complete for Issue #{issue_number}")
+            self.logger.info("="*80)
 
-            print(f"Review Result: {review_result}")
+            self.logger.info(f"Review Result: {review_result}")
 
         except Exception as e:
-            print(f"\n❌ SDLC Failed: {str(e)}")
+            self.logger.error(f"[ERROR] SDLC Failed: {str(e)}")
+            self.logger.error(f"SDLC Failed: {str(e)}")
             raise
 
     async def _phase_create_prd(self, issue_number: str) -> str:
@@ -141,9 +212,12 @@ Make the PRD extremely detailed with all technical specifications.
                     for block in message.content:
                         if isinstance(block, TextBlock):
                             response_text += block.text
-                            print(block.text, end='', flush=True)
+                            # Log agent output to capture in logs
+                            for line in block.text.split('\n'):
+                                if line.strip():
+                                    self.logger.info(f"[Tanya] {line}")
 
-        print(f"\n✅ PRD created for issue #{issue_number}")
+        self.logger.info(f"✅ PRD created for issue #{issue_number}")
         return issue_title
 
     async def _phase_create_tasks(self, issue_number: str):
@@ -181,9 +255,12 @@ Create a comprehensive task breakdown that a developer can follow to implement e
                     for block in message.content:
                         if isinstance(block, TextBlock):
                             response_text += block.text
-                            print(block.text, end='', flush=True)
+                            # Log agent output to capture in logs
+                            for line in block.text.split('\n'):
+                                if line.strip():
+                                    self.logger.info(f"[Cowboy] {line}")
 
-        print(f"\n✅ Engineering tasks created for issue #{issue_number}")
+        self.logger.info(f"✅ Engineering tasks created for issue #{issue_number}")
 
     async def _phase_implement_code(self, issue_number: str):
         """Phase 3: Developer implements code"""
@@ -233,16 +310,31 @@ You have up to {self.max_turns} turns to complete this. Use them to iterate unti
 
             await client.query(prompt)
 
-            # Collect response
+            # Collect response and count turns
             response_text = ""
+            turn_count = 0
             async for message in client.receive_response():
                 if isinstance(message, AssistantMessage):
+                    turn_count += 1
+                    # Log turn usage every 10 turns and update metrics
+                    if turn_count % 10 == 0:
+                        self.turns_used = turn_count
+                        self._write_metrics()
+                        self.logger.info(f"[TURNS] used={self.turns_used} allocated={self.max_turns}")
+
                     for block in message.content:
                         if isinstance(block, TextBlock):
                             response_text += block.text
-                            print(block.text, end='', flush=True)
+                            # Log agent output to capture in logs
+                            for line in block.text.split('\n'):
+                                if line.strip():
+                                    self.logger.info(f"[Developer] {line}")
 
-        print(f"\n✅ Code implementation completed for issue #{issue_number}")
+            # Final turn count
+            self.turns_used = turn_count
+            self._write_metrics()
+
+        self.logger.info(f"✅ Code implementation completed for issue #{issue_number}")
 
     async def _phase_code_review(self, issue_number: str) -> str:
         """Phase 4: Code Reviewer reviews changes"""
@@ -274,12 +366,15 @@ End with either APPROVED or CHANGES_REQUESTED."""
                     for block in message.content:
                         if isinstance(block, TextBlock):
                             response_text += block.text
-                            print(block.text, end='', flush=True)
+                            # Log agent output to capture in logs
+                            for line in block.text.split('\n'):
+                                if line.strip():
+                                    self.logger.info(f"[Colin] {line}")
 
         # Determine approval from response
         if "APPROVED" in response_text:
-            print(f"\n✅ Code review APPROVED for issue #{issue_number}")
+            self.logger.info(f"✅ Code review APPROVED for issue #{issue_number}")
             return "APPROVED"
         else:
-            print(f"\n⚠️  Code review requested CHANGES for issue #{issue_number}")
+            self.logger.warning(f"⚠️  Code review requested CHANGES for issue #{issue_number}")
             return "CHANGES_REQUESTED"
